@@ -8,7 +8,7 @@ using UnityEngine;
 public class AutoPlay : MonoBehaviour
 {
     /// Which ending the test player picks: 0 sunset, 1 noon.
-    public static int Ending; float sceneShot;
+    public static int Ending; int traded = -1; float sceneShot;
     static string dir; static int errors; int shots; float began; string last = "";
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Go()
@@ -21,15 +21,21 @@ public class AutoPlay : MonoBehaviour
     void Shot(string n) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++shots:00}-{n}.png")); }
     static void Clear() { In.BotMove = Vector2.zero; In.BotAttack = In.BotDash = In.BotLamp = In.BotUse = In.BotAny = false; In.BotNum = -1; }
 
+    /// From the title into the game, passing the opening line by line.
+    static IEnumerator Begin() { In.BotAny = true; yield return null; Clear(); while (Game.I.State != GameState.Playing) { In.BotUse = !In.BotUse; yield return null; } Clear(); yield return new WaitForSecondsRealtime(.5f); }
+
     IEnumerator Start()
     {
         yield return new WaitForSecondsRealtime(2.5f); Shot("title"); yield return new WaitForSecondsRealtime(.3f);
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-look") > 0) { yield return Tour(); Application.Quit(); yield break; }
-        Game.Rate = 2.5f; yield return Play(); Log($"RUN 1 END {Game.I.State} day={Game.I.Sun.Day:0.00} level={Game.I.P.Level} kills={Game.I.Kills} hp={Game.I.P.Hp:0} fps~{Time.frameCount / Time.realtimeSinceStartup:0}");
+        Game.Rate = 2.5f; yield return Play();
+        // Falling to the King is part of the game: stand up at the dial and try again, a few times.
+        for (int i = 0; i < 4 && Game.I.CanRetry; i++) { Log($"FELL to the King at {Game.I.Boss.Hp:0}"); yield return new WaitForSecondsRealtime(3); Shot("fell"); In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.5f); Log($"RETRY {Game.I.State} hp={Game.I.P.Hp:0} boss={Game.I.Boss.Hp:0} sun held={Game.I.Sun.Held}"); yield return Play(); }
+        Log($"RUN 1 END {Game.I.State} day={Game.I.Sun.Day:0.00} level={Game.I.P.Level} kills={Game.I.Kills} hp={Game.I.P.Hp:0} fps~{Time.frameCount / Time.realtimeSinceStartup:0}");
         yield return new WaitForSecondsRealtime(1); Shot("king-falls"); yield return new WaitForSecondsRealtime(3); Shot("end"); yield return new WaitForSecondsRealtime(.4f);
         In.BotUse = true; yield return null; In.BotUse = false; yield return new WaitForSecondsRealtime(1);
         Log($"RESTART {Game.I.State} hp={Game.I.P.Hp} hours={Game.I.HourCount} level={Game.I.P.Level} enemies={Game.I.Enemies.Count}");
-        In.BotAny = true; yield return null; In.BotAny = false; yield return new WaitForSecondsRealtime(.5f);
+        yield return Begin();
         Game.I.Sun.Day = .93f; yield return new WaitForSecondsRealtime(1.5f); Shot("dusk"); yield return new WaitForSecondsRealtime(.3f);
         Game.I.Sun.Day = .9999f; yield return new WaitForSecondsRealtime(3.4f); Log("DUSK " + Game.I.State); Shot("lost"); yield return new WaitForSecondsRealtime(.5f); Application.Quit();
     }
@@ -37,7 +43,7 @@ public class AutoPlay : MonoBehaviour
     /// Only looks around: a few fixed views for checking the art.
     IEnumerator Tour()
     {
-        In.BotAny = true; yield return null; In.BotAny = false; var g = Game.I;
+        yield return Begin(); var g = Game.I;
         IEnumerator At(string n, float x, float z, float yaw, float day) { g.Sun.Day = day; g.P.transform.position = new(x, 0, z); g.P.Hp = 100; g.Yaw = yaw; yield return new WaitForSecondsRealtime(.9f); Shot(n); yield return new WaitForSecondsRealtime(.2f); }
         yield return At("village", 30, 6.6f, 0, .25f); yield return At("house", 23, 11.8f, -20, .3f); yield return At("vesper", 30.8f, 13.4f, -25, .3f); yield return At("cross", 30, 24.6f, 0, .2f); yield return At("grove", 16.5f, 32, -80, .3f); yield return At("pond", 44, 28.6f, 50, .75f); yield return At("ruins", 30, 43, 0, .4f); yield return At("dial", 30, 59.5f, 0, .85f);
         foreach (var e in g.Enemies.ToArray()) if (e.Kind != Kind.Wisp || e.Site >= 0) Destroy(e.gameObject);
@@ -63,6 +69,7 @@ public class AutoPlay : MonoBehaviour
             else if (g.State == GameState.Scene) { if (Time.unscaledTime > sceneShot) { sceneShot = Time.unscaledTime + 3; Shot("scene"); } yield return null; continue; }
             else if (g.State == GameState.Choosing) { Shot("choice"); yield return new WaitForSecondsRealtime(1); In.BotNum = Ending; yield return null; Clear(); In.BotUse = true; yield return null; Clear(); }
             else if (g.State == GameState.Leveling) { In.BotNum = 1; }
+            else if (g.State == GameState.Trading) { Shot("forge"); yield return new WaitForSecondsRealtime(.5f); for (int i = 0; i < 4; i++) { In.BotNum = i; yield return null; Clear(); yield return null; } Log($"SHOP left {g.Shards} edge {p.Edge} plate {p.Plate}"); g.Resume(); traded = g.Shards; }
             else if (g.State == GameState.Playing)
             {
                 if (Time.time > nextLog) { nextLog = Time.time + 10; Log($"pos {me.x:0},{me.z:0} hp {p.Hp:0} day {g.Sun.Day:0.00} left {g.Enemies.Count} hours {g.HourCount} len {p.Length:0.0} pow {p.Power:0.0}" + (g.Boss ? $" boss {g.Boss.Hp:0}" : "")); }
@@ -86,8 +93,11 @@ public class AutoPlay : MonoBehaviour
                 else
                 {
                     if (p.LampOut) In.BotLamp = true;
-                    var hour = GameObject.Find("hour"); Vector3 goal;
+                    var hour = GameObject.Find("hour"); Vector3 goal; Lost lost = null; float ld = g.HourCount == 3 ? 70 : 14; foreach (var l in Lost.Here) { float d = (l.transform.position - me).magnitude; if (d < ld) { ld = d; lost = l; } }
+                    bool shop = g.HourCount == 3 && traded < 0;
                     if (hour) goal = hour.transform.position;
+                    else if (lost) { goal = lost.transform.position - p.Dir * 1.2f; if (World.I.Solid(goal.x, goal.z)) goal = lost.transform.position; if (p.Touches(lost.transform.position, .4f)) { Shot("lost"); In.BotAttack = true; } }
+                    else if (shop) { goal = new(World.SmithPos.x + 1.7f, 0, World.SmithPos.y + .2f); if ((goal - me).magnitude < .8f) { In.BotUse = true; } }
                     else
                     {
                         Enemy n = null; float bd = 999; foreach (var e in g.Enemies) { float d = (e.transform.position - me).magnitude + (e.Site == 2 ? 40 : 0); if (d < bd) { bd = d; n = e; } }

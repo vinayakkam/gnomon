@@ -1,14 +1,15 @@
 using UnityEngine;
 
-public enum Kind { Wisp, Hound, Moth, King }
+public enum Kind { Wisp, Hound, Moth, Stag, King }
 
-/// The Hollows. Each one warns you with a flash before it attacks.
+/// The Hollows. Each one warns you with a flash before it attacks. The King thinks for himself, in King.cs.
 public class Enemy : MonoBehaviour
 {
     enum S { Idle, Chase, Wind, Lunge, Rest }
     public Kind Kind; public float Hp, MaxHp, Radius; public int Site;
-    Body body; S s; float t, anim, shoot = 1.5f; Vector3 home, dir, knock; int xp; float speed, dmg; Lamp halo; int volley;
+    Body body; S s; float t, anim, shoot = 1.5f; Vector3 home, dir, knock; int xp; float speed, dmg; Lamp halo; public King Brain { get; private set; } public Body Figure => body;
     public bool Awake_ => s != S.Idle;
+    float Near => Kind switch { Kind.Stag => 5.5f, Kind.Hound => 3.4f, _ => 1.9f }; float Ready => Kind switch { Kind.Stag => .8f, Kind.Hound => .5f, _ => .42f };
 
     public static Enemy Spawn(Kind k, Vector2 at, int site)
     {
@@ -18,19 +19,37 @@ public class Enemy : MonoBehaviour
         g.transform.position = e.home = p;
         (e.MaxHp, e.speed, e.dmg, e.Radius, e.xp) = k switch
         {
-            Kind.Wisp => (22, 2.3f, 9, .38f, 7), Kind.Hound => (32, 3.3f, 13, .5f, 11), Kind.Moth => (18, 2.5f, 8, .45f, 9), _ => (330f, 2.2f, 18f, 1f, 0),
+            Kind.Wisp => (22f, 2.3f, 9f, .38f, 7), Kind.Hound => (32f, 3.3f, 13f, .5f, 11), Kind.Moth => (18f, 2.5f, 8f, .45f, 9), Kind.Stag => (110f, 2.7f, 20f, .75f, 30), _ => (2600f, 3f, 18f, 1.15f, 0),
         };
         e.Hp = e.MaxHp; e.body = Body.Make(g, k.ToString().ToLower());
         e.anim = Random.value * 9; Game.I.Enemies.Add(e);
-        if (k == Kind.King) { e.halo = new Lamp { Col = Palette.GoldLight * 2.4f, Range = 11, Flicker = .1f }; World.I.Lamps.Add(e.halo); e.s = S.Rest; e.t = 1.4f; }
+        if (k == Kind.King) { e.halo = new Lamp { Col = Palette.GoldLight * 2.4f, Range = 12, Flicker = .1f }; World.I.Lamps.Add(e.halo); e.s = S.Rest; e.Brain = g.AddComponent<King>(); e.Brain.Take(e, e.body); }
         return e;
     }
 
     void Update()
     {
+        if (halo != null) halo.Pos = transform.position + new Vector3(0, 3 + body.Lift, -.5f);
         if (Game.I.State != GameState.Playing || Fx.Stopped) return;
         float dt = Time.deltaTime; var P = Game.I.P; var to = P.transform.position - transform.position; to.y = 0; float dist = to.magnitude;
-        t -= dt; anim += dt; var move = Vector3.zero; bool king = Kind == Kind.King; bool rage = king && Hp < MaxHp * .5f;
+        t -= dt; anim += dt; var move = Brain ? Brain.Think(dt) : Hunt(dt, to, dist);
+        foreach (var o in Game.I.Enemies)
+            if (o && o != this && !Brain) { var d = transform.position - o.transform.position; d.y = 0; float m = Radius + o.Radius; if (d.magnitude < m) move += d.normalized * (m - d.magnitude) * 6; }
+        var p = transform.position; World.I.Move(ref p, (move + knock) * dt, Mathf.Min(.4f, Radius)); p.y = Mathf.Max(0, World.I.Height(p.x, p.z)); transform.position = p;
+        knock = Vector3.Lerp(knock, Vector3.zero, 1 - Mathf.Exp(-8 * dt));
+
+        // In your shadow it turns violet: strike now. Just before an attack it glows gold.
+        bool warn = s == S.Wind && (int)(anim * 14) % 2 == 0, inShade = P.Touches(transform.position, Radius);
+        if (Brain) { body.Lift = 0; body.Tint = inShade ? new Color(.8f, .6f, 1.25f) : new Color(1, 1, 1, 1); body.Glow = Brain.Open ? .25f + .2f * Mathf.Sin(anim * 9) : inShade ? .12f : 0; return; }
+        if (s != S.Wind) body.Shake = 0; body.Windup = Mathf.MoveTowards(body.Windup, s == S.Wind ? 1 : 0, dt * 4);
+        body.Speed = Mathf.Lerp(body.Speed, s == S.Lunge ? 1.4f : s == S.Rest ? 0 : Mathf.Clamp01(move.magnitude / speed), 1 - Mathf.Exp(-10 * dt)); body.Facing = s == S.Lunge ? dir : s == S.Idle ? move : to;
+        body.Lift = Kind switch { Kind.Hound => s == S.Lunge ? Mathf.Sin(Mathf.Clamp01(t / .34f) * Mathf.PI) * .45f : 0, Kind.Wisp => .16f + Mathf.Sin(anim * 2.4f) * .07f, Kind.Moth => .25f + Mathf.Sin(anim * 3) * .14f, _ => 0 };
+        body.Tint = warn ? new Color(1.6f, 1.15f, .5f) : inShade ? new Color(.85f, .5f, 1.5f) : new Color(1, 1, 1, 1); body.Glow = warn ? .5f : inShade ? .28f : 0;
+    }
+
+    Vector3 Hunt(float dt, Vector3 to, float dist)
+    {
+        var move = Vector3.zero;
         switch (s)
         {
             case S.Idle:
@@ -38,49 +57,28 @@ public class Enemy : MonoBehaviour
                 if (dist < 6.5f) Wake();
                 break;
             case S.Chase:
-                if (!king && dist > 13) { s = S.Idle; break; }
+                if (dist > (Site == 9 ? 30 : 13)) { s = S.Idle; break; }
                 var want = to.normalized;
                 if (Kind == Kind.Moth) { want = dist < 3.5f ? -want : dist > 5.5f ? want : Vector3.Cross(want, Vector3.up) * Mathf.Sign(Mathf.Sin(anim * .5f)); }
-                move = want * speed * (rage ? 1.35f : 1);
-                shoot -= dt;
-                if (Kind == Kind.Moth && shoot <= 0 && dist < 8) { Begin(S.Wind, .5f); dir = to.normalized; }
-                else if (king && shoot <= 0) { Begin(S.Wind, .7f); volley = rage ? 2 : 1; }
-                else if (Kind != Kind.Moth && t <= 0 && dist < (king ? 3.2f : Kind == Kind.Hound ? 3.4f : 1.9f)) { Begin(S.Wind, king ? .6f : Kind == Kind.Hound ? .5f : .42f); volley = 0; }
+                move = want * speed; shoot -= dt;
+                if (Kind == Kind.Moth) { if (shoot <= 0 && dist < 8) { Begin(S.Wind, .5f); dir = to.normalized; } }
+                else if (t <= 0 && dist < Near) { Begin(S.Wind, Ready); if (Kind == Kind.Stag) Hazard.Lane(transform.position, dir = to.normalized, 7.5f, .75f, Ready); }
                 break;
             case S.Wind:
-                body.Shake = 1;
-                if (t > .15f) dir = to.normalized;
-                if (t > 0) break;
+                body.Shake = 1; if (t > .15f && Kind != Kind.Stag) dir = to.normalized; if (t > 0) break;
                 if (Kind == Kind.Moth) { Orb.Fire(transform.position, dir, dmg, 4.6f); shoot = 2.3f; Begin(S.Rest, .4f); }
-                else if (king && volley > 0)
-                {
-                    int n = rage ? 14 : 10; float off = Random.value;
-                    for (int i = 0; i < n; i++) { float a = (i + off) / n * Mathf.PI * 2; Orb.Fire(transform.position, new(Mathf.Cos(a), 0, Mathf.Sin(a)), 9, 4); }
-                    Fx.Shake = .25f; if (--volley > 0) Begin(S.Wind, .4f); else { shoot = rage ? 3 : 4.2f; Begin(S.Rest, .8f); }
-                }
-                else { Begin(S.Lunge, king ? .38f : Kind == Kind.Hound ? .34f : .22f); Sfx.Play("dash", .5f); }
+                else { Begin(S.Lunge, Kind switch { Kind.Stag => .55f, Kind.Hound => .34f, _ => .22f }); Sfx.Play("dash", .5f); }
                 break;
             case S.Lunge:
-                move = dir * (king ? 11 : Kind == Kind.Hound ? 12 : 8.5f);
-                if (dist < Radius + .4f) P.Hurt(dmg, dir * 9);
-                if (t <= 0) Begin(S.Rest, king ? 1.1f : Kind == Kind.Hound ? .8f : .6f);
+                move = dir * (Kind switch { Kind.Stag => 13, Kind.Hound => 12, _ => 8.5f });
+                if (dist < Radius + .4f) Game.I.P.Hurt(dmg, dir * 9);
+                if (t <= 0) Begin(S.Rest, Kind switch { Kind.Stag => 1.3f, Kind.Hound => .8f, _ => .6f });
                 break;
             case S.Rest: if (t <= 0) { s = S.Chase; t = .3f; } break;
         }
-        foreach (var o in Game.I.Enemies)
-            if (o && o != this) { var d = transform.position - o.transform.position; d.y = 0; float m = Radius + o.Radius; if (d.magnitude < m) move += d.normalized * (m - d.magnitude) * 6; }
-        var p = transform.position; World.I.Move(ref p, (move + knock) * dt, Mathf.Min(.4f, Radius)); p.y = Mathf.Max(0, World.I.Height(p.x, p.z)); transform.position = p;
-        knock = Vector3.Lerp(knock, Vector3.zero, 1 - Mathf.Exp(-8 * dt));
-
-        if (s != S.Wind) body.Shake = 0; body.Windup = Mathf.MoveTowards(body.Windup, s == S.Wind ? 1 : 0, dt * 4);
-        body.Speed = Mathf.Lerp(body.Speed, s == S.Lunge ? 1.4f : s == S.Rest ? 0 : Mathf.Clamp01(move.magnitude / speed), 1 - Mathf.Exp(-10 * dt)); body.Facing = s == S.Lunge ? dir : s == S.Idle ? move : to;
-        body.Lift = Kind switch { Kind.Hound => s == S.Lunge ? Mathf.Sin(Mathf.Clamp01(t / .34f) * Mathf.PI) * .45f : 0, Kind.Wisp => .16f + Mathf.Sin(anim * 2.4f) * .07f, Kind.Moth => .25f + Mathf.Sin(anim * 3) * .14f, _ => 0 };
-        // It glows gold just before an attack. In your shadow it turns violet: strike now.
-        bool warn = s == S.Wind && (int)(anim * 14) % 2 == 0, inShade = P.Touches(transform.position, Radius);
-        body.Tint = warn ? new Color(1.6f, 1.15f, .5f) : inShade ? new Color(.85f, .5f, 1.5f) : new Color(1, 1, 1, 1); body.Glow = warn ? .5f : inShade ? .28f : 0;
-        if (halo != null) halo.Pos = transform.position + new Vector3(0, 2, -.5f);
+        return move;
     }
-    void Begin(S n, float time) { s = n; t = time; if (n == S.Wind) body.Squash = new(1.06f, .92f); if (n == S.Lunge) { body.Squash = new(.94f, 1.08f); body.Strike = 1; }; }
+    void Begin(S n, float time) { s = n; t = time; if (n == S.Wind) body.Squash = new(1.06f, .92f); if (n == S.Lunge) { body.Squash = new(.94f, 1.08f); body.Strike = 1; } }
     void Wake()
     {
         s = S.Chase; t = .3f; body.Squash = new(.9f, 1.15f); Hud.Float(transform.position + Vector3.up * (body.Height + .2f), "!", Palette.Gold);
@@ -91,19 +89,22 @@ public class Enemy : MonoBehaviour
     {
         if (Hp <= 0) return;
         if (s == S.Idle) Wake();
-        Hp -= d; knock = push * (Kind == Kind.King ? .15f : 1); body.Flash(.07f); body.Hit(push, .5f + power * .4f); Sfx.Play("hit", .8f);
-        if (s == S.Wind && Kind != Kind.King && power > 1.2f) Begin(S.Rest, .5f);       // a strong shadow breaks the attack
-        Hud.Float(transform.position + Vector3.up * (body.Height + .15f), Mathf.CeilToInt(d).ToString(), power > 1.4f ? Palette.Gold : Palette.GoldLight);
-        Fx.Burst(transform.position + Vector3.up * .7f, 6, 3, Palette.Hollow, Palette.ShadeLight);
-        if (Hp <= 0) Die();
+        if (Brain) { d = Brain.Wounded(d, power); if (d <= 0) return; Hp = Mathf.Max(Hp - d, Brain.Floor); } else Hp -= d;
+        knock = push * (Brain ? 0 : Kind == Kind.Stag ? .35f : 1); body.Flash(.07f); body.Hit(push, (.5f + power * .4f) * (Brain ? .3f : 1)); Sfx.Play("hit", .8f);
+        if (s == S.Wind && !Brain && Kind != Kind.Stag && power > 1.2f) Begin(S.Rest, .5f);       // a strong shadow breaks the attack
+        Hud.Float(transform.position + Vector3.up * (Brain ? 2.6f : body.Height + .15f), Mathf.CeilToInt(d).ToString(), power > 1.4f || Brain && Brain.Open ? Palette.Gold : Palette.GoldLight);
+        Fx.Burst(transform.position + Vector3.up * (Brain ? 1.6f : .7f), 6, 3, Brain ? Palette.Gold : Palette.Hollow, Palette.ShadeLight);
+        if (Hp <= 0) Die(); else if (Brain) Brain.Checked();
     }
     void Die()
     {
-        Sfx.Play("kill"); Fx.Burst(transform.position + Vector3.up * .7f, Kind == Kind.King ? 60 : 9, Kind == Kind.King ? 7 : 4, Palette.Hollow, Palette.ShadeLight, Palette.HollowDark);
-        Game.I.Enemies.Remove(this); if (halo != null) World.I.Lamps.Remove(halo);
-        if (Kind != Kind.King && Random.value < .3f) Pickup.Drop("heart", transform.position, 0);
+        Game.I.Enemies.Remove(this);
+        if (Brain) { Brain.End(); Hp = 0; Sfx.Play("break"); Fx.Shake = .8f; Fx.Stop(.25f); Fx.Burst(transform.position + Vector3.up * 2, 60, 7, Palette.Gold, Palette.GoldLight, Palette.Ember); Game.I.Killed(this); return; }   // he kneels; the rest is story
+        Sfx.Play("kill"); Fx.Burst(transform.position + Vector3.up * .7f, 9, 4, Palette.Hollow, Palette.ShadeLight, Palette.HollowDark);
+        if (Site == 9 || Random.value < (Kind == Kind.Stag ? 1 : .3f)) Pickup.Drop("heart", transform.position, 0);
         body.Shake = 0; body.Die(knock); Destroy(this); Game.I.Killed(this); Game.I.P.Gain(xp);
     }
+    void OnDestroy() { if (halo != null && World.I) World.I.Lamps.Remove(halo); }
 }
 
 /// A ball of light thrown by moths and by the King. Your shadow can put it out.

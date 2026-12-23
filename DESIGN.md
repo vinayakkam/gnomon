@@ -51,7 +51,7 @@ the right side, or by putting your lantern behind you. The sun stands still whil
 
 ## Look
 - Style: figures sculpted from small stepped blocks, every block its own shade, in a detailed world
-  that is drawn at 640x360 and scaled up with hard pixels.
+  that is drawn at 960x540 and scaled up with hard pixels.
 - Figures are chunky and heroic: broad shoulders, thick forearms, big boots, straps and belts, strong
   brows. `Voxel.cs` turns simple volumes into blocks (about 0.03 units, finer for heads), varies the
   colour and darkens the creases. `Figures.cs` holds the models, `Body.cs` moves them, `Poses.cs` holds
@@ -62,3 +62,17 @@ the right side, or by putting your lantern behind you. The sun stands still whil
   anything that is light or an Hour. Shared colours live in `Palette.cs`.
 - Danger is always orange on the ground. Violet on the ground is a lost shadow.
 - Mood: one sun that really moves, warm light, cool shade, and one night, at the very end.
+
+## After the King
+- **The castle.** When the Noon King falls, the hill behind the Great Dial opens and the Evening Castle builds itself:
+  gatehouse, garden yard, great hall and throne, library, armoury, feast hall, a garden for Ilse, and a room that hums.
+  The Dial becomes a market with six stalls.
+- **The night plate.** Three of the deep folk forge it, and it puts itself on you in the air. It is strong, and it is a
+  curse: it never comes off, and every weapon power costs a little health.
+- **Skycleaver.** A steel axe that calls golden lightning. C calls the storm, G throws it and calls it back from
+  anywhere, H plants it to stand guard, and B opens the evening road, which either falls on enemies or carries you
+  across the valley.
+- **The reign.** Five days of judgements, building, rides and night raids, ending with the Empty Crown.
+- **The mask.** A year later the Empress of Noon comes for Pip. The mask shows the one evening where everybody lives.
+  It costs three memories (or three pieces of the valley's joy) to raise the engines, and then she arrives: three
+  phases, each adding attacks and taking none away. Catch the noon, or let it set.

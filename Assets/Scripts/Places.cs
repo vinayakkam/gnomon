@@ -72,6 +72,10 @@ public partial class World
         // A crane that was lifting something when the day stopped.
         S("beam").Tube(6, (V(x - 5, 0, z), .13f, .13f), (V(x - 4.8f, 4.4f, z), .1f, .1f)).Tube(6, (V(x - 5, 3.7f, z), .1f, .1f), (V(x - 2.3f, 4.9f, z), .07f, .07f)).Tube(5, (V(x - 5.7f, 0, z + .8f), .08f, .08f), (V(x - 4.85f, 3.2f, z), .07f, .07f)); S("iron").Tube(5, (V(x - 2.4f, 4.85f, z), .025f, .025f), (V(x - 2.4f, 2.7f, z), .025f, .025f)); S("column").Mid(V(x - 2.4f, 2.3f, z), V(.9f, .8f, .9f)); Block(x - 5.2f, z - .2f, x - 4.7f, z + .2f);
     }
+    void Throne(float x, float z)
+    {
+        S("column").Box(V(x - 2.6f, 0, z + 5), V(x + 2.6f, .22f, z + 7.6f)).Box(V(x - 2, .22f, z + 5.6f), V(x + 2, .44f, z + 7.6f)); S("wood").Box(V(x - .6f, .44f, z + 6.2f), V(x + .6f, 1.05f, z + 7.1f)).Box(V(x - .6f, 1.05f, z + 6.9f), V(x + .6f, 2.9f, z + 7.15f)).Box(V(x + .95f, .44f, z + 6.4f), V(x + 1.5f, .8f, z + 6.95f)).Box(V(x + .95f, .8f, z + 6.85f), V(x + 1.5f, 1.5f, z + 6.95f)); S("red").Box(V(x - .45f, 1.05f, z + 6.2f), V(x + .45f, 1.12f, z + 6.9f)).Box(V(x - .42f, 1.2f, z + 6.86f), V(x + .42f, 2.6f, z + 6.91f)); for (int i = 0; i < 9; i++) { float a = (i - 4) * .3f; S("brass").Tube(5, (V(x + Mathf.Sin(a) * .4f, 2.9f + Mathf.Cos(a) * .25f, z + 7), .035f, .035f), (V(x + Mathf.Sin(a) * .85f, 2.9f + Mathf.Cos(a) * .8f, z + 7), .008f, .008f)); } Block(x - 2.6f, z + 5, x + 2.6f, z + 7.6f);
+    }
     void PalaceOf()
     {
         float x = Palace.x, z = Palace.y; S("slab").Face(V(x - 4.2f, .025f, z - 6), V(x + 4.2f, .025f, z - 6), V(x + 4.2f, .025f, z + 6.6f), V(x - 4.2f, .025f, z + 6.6f)); S("red").Face(V(x - .9f, .035f, z - 6), V(x + .9f, .035f, z - 6), V(x + .9f, .035f, z + 5), V(x - .9f, .035f, z + 5)); foreach (int s in new[] { -1, 1 }) S("brass").Face(V(x + s * .9f - .05f, .04f, z - 6), V(x + s * .9f + .05f, .04f, z - 6), V(x + s * .9f + .05f, .04f, z + 5), V(x + s * .9f - .05f, .04f, z + 5));
@@ -83,7 +87,7 @@ public partial class World
         }
         for (int i = 0; i < 4; i++) if (i != 0) S("column").Mid(V(Mathf.Floor(x - 4) + .5f, 5.25f, Mathf.Floor(z - 5 + i * 2.5f) + 1.75f - (i == 3 ? 100 : 0)), V(.8f, .45f, 2.9f));
         // Steps, a throne, and a small chair next to it.
-        S("column").Box(V(x - 2.6f, 0, z + 5), V(x + 2.6f, .22f, z + 7.6f)).Box(V(x - 2, .22f, z + 5.6f), V(x + 2, .44f, z + 7.6f)); S("wood").Box(V(x - .6f, .44f, z + 6.2f), V(x + .6f, 1.05f, z + 7.1f)).Box(V(x - .6f, 1.05f, z + 6.9f), V(x + .6f, 2.9f, z + 7.15f)).Box(V(x + .95f, .44f, z + 6.4f), V(x + 1.5f, .8f, z + 6.95f)).Box(V(x + .95f, .8f, z + 6.85f), V(x + 1.5f, 1.5f, z + 6.95f)); S("red").Box(V(x - .45f, 1.05f, z + 6.2f), V(x + .45f, 1.12f, z + 6.9f)).Box(V(x - .42f, 1.2f, z + 6.86f), V(x + .42f, 2.6f, z + 6.91f)); for (int i = 0; i < 9; i++) { float a = (i - 4) * .3f; S("brass").Tube(5, (V(x + Mathf.Sin(a) * .4f, 2.9f + Mathf.Cos(a) * .25f, z + 7), .035f, .035f), (V(x + Mathf.Sin(a) * .85f, 2.9f + Mathf.Cos(a) * .8f, z + 7), .008f, .008f)); } Block(x - 2.6f, z + 5, x + 2.6f, z + 7.6f);
+        Throne(x, z);
         foreach (int s in new[] { -1, 1 }) { S("iron").Tube(8, (V(x + s * 2.2f, 0, z + 4.4f), .2f, .2f), (V(x + s * 2.2f, 1, z + 4.4f), .05f, .05f), (V(x + s * 2.2f, 1.2f, z + 4.4f), .24f, .24f)); S("coals").Blob(V(x + s * 2.2f, 1.22f, z + 4.4f), V(.2f, .12f, .2f), 8, .3f, 3); Lamps.Add(new Lamp { Pos = V(x + s * 2.2f, 1.7f, z + 4.4f), Col = Palette.Ember * 1.6f, Range = 6, Flicker = .3f }); }
     }
     void MarshOf()
@@ -123,9 +127,10 @@ public partial class World
     public void Turn(float dt) { if (sails && Wind) sails.Rotate(0, 0, dt * 34, Space.Self); for (int i = 0; i < rings.Count; i++) rings[i].Rotate(0, dt * (12 + i * 9), 0, Space.Self); }
 
     /// A little picture of the whole valley, one pixel for each metre.
+    Texture2D chart;
     public Texture2D Chart()
     {
-        var t = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+        if (chart) Destroy(chart); var t = chart = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         for (int x = 0; x < W; x++) for (int z = 0; z < H; z++) { var p = new Vector2(x + .5f, z + .5f); float e = Edge(p.x, p.y); Color c = Pool(p.x, p.y) < 1 ? Palette.Water : e > .4f ? (e < 1.6f ? Palette.SoilDark : Palette.Ink) : PathDist(p) < 1.6f || Paved(p, .2f) ? Palette.Path : solid[x, z] ? Palette.LeafDark : Palette.Grass; c.a = e > 1.6f ? .0f : 1; t.SetPixel(x, z, c); } t.Apply(); return t;
     }
 }

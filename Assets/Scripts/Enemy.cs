@@ -3,7 +3,7 @@ using UnityEngine;
 public enum Kind { Wisp, Hound, Moth, Stag, King }
 
 /// The Hollows. Each one warns you with a flash before it attacks. The King thinks for himself, in King.cs.
-public class Enemy : MonoBehaviour
+public partial class Enemy : MonoBehaviour
 {
     enum S { Idle, Chase, Wind, Lunge, Rest }
     public Kind Kind; public float Hp, MaxHp, Radius; public int Site;
@@ -43,7 +43,7 @@ public class Enemy : MonoBehaviour
         if (halo != null) halo.Pos = transform.position + new Vector3(0, 3 + body.Lift, -.5f);
         if (Game.I.State != GameState.Playing || Fx.Stopped) return;
         float dt = Time.deltaTime; var P = Game.I.P; var to = P.transform.position - transform.position; to.y = 0; float dist = to.magnitude; if (!Brain && dist > 34 && Site < 20) return;
-        t -= dt; anim += dt; var move = Brain ? Brain.Think(dt) : Hunt(dt, to, dist);
+        t -= dt; anim += dt; var move = Brain ? Brain.Think(dt) : Site == 22 ? Reign(dt, to, dist) : Hunt(dt, to, dist);
         foreach (var o in Game.I.Enemies)
             if (o && o != this && !Brain) { var d = transform.position - o.transform.position; d.y = 0; float m = Radius + o.Radius; if (d.magnitude < m) move += d.normalized * (m - d.magnitude) * 6; }
         var p = transform.position; World.I.Move(ref p, (move + knock) * dt, Mathf.Min(.4f, Radius)); p.y = Mathf.Max(0, World.I.Height(p.x, p.z)); transform.position = p;
@@ -55,7 +55,8 @@ public class Enemy : MonoBehaviour
         if (s != S.Wind) body.Shake = 0; body.Windup = Mathf.MoveTowards(body.Windup, s == S.Wind ? 1 : 0, dt * 4);
         body.Speed = Mathf.Lerp(body.Speed, s == S.Lunge ? 1.4f : s == S.Rest ? 0 : Mathf.Clamp01(move.magnitude / speed), 1 - Mathf.Exp(-10 * dt)); body.Facing = s == S.Lunge ? dir : s == S.Idle ? move : to;
         body.Lift = Kind switch { Kind.Hound => s == S.Lunge ? Mathf.Sin(Mathf.Clamp01(t / .34f) * Mathf.PI) * .45f : 0, Kind.Wisp when figure == "knight" => 0, Kind.Wisp => .16f + Mathf.Sin(anim * 2.4f) * .07f, Kind.Moth => .25f + Mathf.Sin(anim * 3) * .14f, _ => 0 };
-        body.Tint = warn ? new Color(1.6f, 1.15f, .5f) : inShade ? new Color(.85f, .5f, 1.5f) : new Color(1, 1, 1, 1); body.Glow = warn ? .5f : inShade ? .28f : 0;
+        if (Site == 22) { body.Lift = high; body.Speed = high > .5f || doing != null ? 0 : body.Speed; if (doing != null) body.Facing = aim; }
+        body.Tint = warn ? new Color(1.6f, 1.15f, .5f) : inShade && Site == 22 ? new Color(.9f, .78f, 1.15f) : inShade ? new Color(.85f, .5f, 1.5f) : new Color(1, 1, 1, 1); body.Glow = warn ? .5f : Site == 22 ? (Down ? .16f + .12f * Mathf.Sin(anim * 9) : 0) : inShade ? .28f : 0;
     }
 
     Vector3 Hunt(float dt, Vector3 to, float dist)
@@ -111,11 +112,11 @@ public class Enemy : MonoBehaviour
     public void Hurt(float d, Vector3 push, float power)
     {
         if (Hp <= 0) return;
-        if (s == S.Idle) Wake();
+        if (s == S.Idle) Wake(); if (Down) d *= 1.6f;
         if (Knight && guard > 0 && Vector3.Dot(push, Game.I.P.transform.position - transform.position) < 0 && s == S.Chase && power < 1.9f) { d *= .4f; push *= .3f; Sfx.Play("anvil", .5f); Hud.Float(transform.position + Vector3.up * (body.Height + .5f), "GUARD", Palette.Plaster); Fx.Burst(transform.position + Vector3.up, 6, 3, Palette.GoldLight); }
         if (Brain) { d = Brain.Wounded(d, power); if (d <= 0) return; Hp = Mathf.Max(Hp - d, Brain.Floor); } else Hp -= d;
         if (Elite && !called && Hp < MaxHp * .5f && Hp > 0) { called = true; Sfx.Play("roar", .5f); foreach (float x in new[] { -2.5f, 2.5f }) Spawn(Kind.Wisp, new(transform.position.x + x, transform.position.z), Site).Wake(); }
-        knock = push * (Brain ? 0 : Elite ? .2f : Kind == Kind.Stag ? .35f : 1); body.Flash(.07f); body.Hit(push, (.5f + power * .4f) * (Brain ? .3f : 1)); Sfx.Play("hit", .8f);
+        knock = push * (Brain ? 0 : Elite ? .2f : Kind == Kind.Stag ? .35f : 1); if (Elite) body.Flash(.035f, new Color(1, .62f, .36f, .4f)); else body.Flash(.07f); body.Hit(push, (.5f + power * .4f) * (Brain ? .3f : 1)); Sfx.Play("hit", .8f);
         if (s == S.Wind && !Brain && !Elite && Kind != Kind.Stag && power > 1.2f) Begin(S.Rest, .5f);       // a strong shadow breaks the attack
         Hud.Float(transform.position + Vector3.up * (Brain ? 2.6f : body.Height + .15f), Mathf.CeilToInt(d).ToString(), power > 1.4f || Brain && Brain.Open ? Palette.Gold : Palette.GoldLight);
         Fx.Burst(transform.position + Vector3.up * (Brain ? 1.6f : .7f), 6, 3, Brain ? Palette.Gold : Palette.Hollow, Palette.ShadeLight);

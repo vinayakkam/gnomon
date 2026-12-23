@@ -68,7 +68,7 @@ public class Hazard : MonoBehaviour
         h.after = t =>
         {
             float r = .8f + t * speed, fade = Mathf.Clamp01((h.life - t) * 3); for (int i = 0; i < parts.Count; i++) { var d = Quaternion.Euler(0, i * 360f / n, 0) * Vector3.forward; parts[i].localPosition = d * r + Vector3.up * -.05f; parts[i].localScale = new(r * .32f, (.6f + .4f * Mathf.Sin(t * 30 + i * 2)) * fade + .02f, 1); }
-            h.near = q => Mathf.Abs(Flatten(q - at).magnitude - r - .5f) < .5f; var p = Game.I.P; if (!h.struck && Mathf.Abs(Flatten(p.transform.position - at).magnitude - r) < .32f && !p.Invulnerable) { h.struck = true; p.Hurt(dmg, Flatten(p.transform.position - at).normalized * 8); }
+            h.near = q => Mathf.Abs(Flatten(q - at).magnitude - r - .5f) < .5f; var p = Game.I.P; bool meets = Mathf.Abs(Flatten(p.transform.position - at).magnitude - r) < .32f; if (!h.struck && meets && p.Dashing) { h.struck = true; p.Perfect(); } if (!h.struck && meets && !p.Invulnerable) { h.struck = true; p.Hurt(dmg, Flatten(p.transform.position - at).normalized * 8); }
         };
     }
     /// The hands of a clock made of light, turning round the attacker.
@@ -98,7 +98,7 @@ public class Hazard : MonoBehaviour
         if (Game.I.State != GameState.Playing || Fx.Stopped) return; age += Time.deltaTime; mat.SetFloat("_Fill", Mathf.Clamp01(age / Mathf.Max(.01f, wait)));
         if (!landed && age >= wait)
         {
-            landed = true; land?.Invoke(); var p = Game.I.P; if (hits != null && hits(p.transform.position) && !p.Invulnerable) p.Hurt(dmg, Flatten(p.transform.position - transform.position).normalized * push);
+            landed = true; land?.Invoke(); var p = Game.I.P; bool on = hits != null && dmg > 0 && hits(p.transform.position); if (on && p.Dashing) p.Perfect(); else if (on && !p.Invulnerable) p.Hurt(dmg, Flatten(p.transform.position - transform.position).normalized * push);
             if (after == null) { Destroy(gameObject, .08f); mat.SetColor("_Tint", Palette.GoldLight); }
         }
         if (after != null && this) { after(age - wait); if (age - wait > life) Destroy(gameObject); }

@@ -32,6 +32,7 @@ public partial class Body
             case "wisp": Wraith(); break; case "hound": Beast(false); break; case "stag": Beast(true); break; case "moth": Moth(); break;
             case "lantern": Vox(root, .025f, v => Lantern(v, V(0, 0, 0), 1.25f)); Height = .5f; break;
             case "hour": Hour(); break; case "heart": Vial(); break;
+            case "shard": Vox(root, .03f, v => v.Box(V(0, .17f, 0), V(.13f, .06f, .05f), Palette.Brass, Metal).Box(V(.03f, .24f, 0), V(.06f, .12f, .05f), Palette.Gold, Metal).Box(V(-.06f, .12f, 0), V(.06f, .06f, .05f), Palette.GoldLight, Glows)); Height = .3f; break;
             case "orb": Vox(root, .05f, v => v.Ball(Vector3.zero, Vector3.one * .17f, Palette.GoldLight, 2, Glows).Tone(p => p.magnitude > .13f ? .7f : 1)); break;
             case "spear": Vox(root, .05f, v => v.Limb(V(0, 0, 0), V(0, 1.1f, 0), W(.03f, .03f), W(.16f, .16f), Palette.Gold, 2, 0, Glows).Limb(V(0, 1.1f, 0), V(0, 2.6f, 0), W(.09f, .09f), W(.05f, .05f), Palette.GoldLight, 2, 0, Glows)); break;
             case "shade": Vox(root, .04f, v => v.Ball(V(0, .3f, 0), V(.16f, .3f, .12f), Palette.Shade).Ball(V(0, .68f, 0), V(.12f, .14f, .12f), Palette.Shade).Box(V(-.06f, .7f, .11f), V(.04f, .04f, .06f), Palette.ShadeLight, Glows).Box(V(.06f, .7f, .11f), V(.04f, .04f, .06f), Palette.ShadeLight, Glows)); Height = .85f; break;

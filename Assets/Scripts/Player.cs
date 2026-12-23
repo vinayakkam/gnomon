@@ -19,7 +19,7 @@ public class Player : MonoBehaviour
     const float Tall = 1.35f, LampTop = 2.1f;
     public float Hp = 100, MaxHp = 100; public int Level = 1, Xp;
     public int NextXp => 14 + 10 * Level;
-    public int Taller, Darker, Brighter;
+    public int Taller, Darker, Brighter, Edge, Plate, Spring, Swift;
     public readonly List<ShadeForm> Forms = new() { ShadeForm.All[0] }; public int Form;
     public ShadeForm Shade => Forms[Form];
 
@@ -53,9 +53,9 @@ public class Player : MonoBehaviour
         {
             var want = In.Walk(g.Yaw);
             if (want.sqrMagnitude > .02f) face = want.normalized;
-            if (In.Dash && dashWait <= 0) { dash = .17f; dashWait = .6f; knock = Vector3.zero; Sfx.Play("dash"); body.Squash = new(1.08f, .88f); Fx.Burst(transform.position + Vector3.up * .1f, 8, 1.6f, Palette.PathDark); }
+            if (In.Dash && dashWait <= 0) { dash = .17f; dashWait = .6f - .14f * Spring; knock = Vector3.zero; Sfx.Play("dash"); body.Squash = new(1.08f, .88f); Fx.Burst(transform.position + Vector3.up * .1f, 8, 1.6f, Palette.PathDark); }
             if (strike <= 0) body.Facing = face;
-            vel = dash > 0 ? face * 15 : Vector3.Lerp(vel, want * 4.6f, 1 - Mathf.Exp(-16 * dt));
+            vel = dash > 0 ? face * 15 : Vector3.Lerp(vel, want * (4.6f + .7f * Swift), 1 - Mathf.Exp(-16 * dt));
             var p = transform.position; World.I.Move(ref p, (vel + knock) * dt, .28f); p.y = Mathf.Max(0, World.I.Height(p.x, p.z)); transform.position = p; knock = Vector3.Lerp(knock, Vector3.zero, 1 - Mathf.Exp(-9 * dt));
             if (In.Lamp) ToggleLamp();
             if (In.Cycle && Forms.Count > 1) Wear((Form + 1) % Forms.Count);
@@ -101,10 +101,11 @@ public class Player : MonoBehaviour
         foreach (var e in Game.I.Enemies.ToArray())
             if (e && Touches(e.transform.position, e.Radius))
             {
-                float dmg = Shade.Damage * Power * (1 + .22f * Darker) * Random.Range(.9f, 1.1f);
+                float dmg = Shade.Damage * Power * (1 + .22f * Darker + .15f * Edge) * Random.Range(.9f, 1.1f);
                 e.Hurt(dmg, Dir * Shade.Knock, Power); any = true;
             }
         foreach (var o in Game.I.Orbs.ToArray()) if (o && Touches(o.transform.position, .35f)) o.Pop();
+        foreach (var l in Lost.Here.ToArray()) if (l && Game.I.State == GameState.Playing && Touches(l.transform.position, .5f)) l.Lift();
         for (int i = 0; i < 8; i++) Fx.Bit(transform.position + Dir * Random.Range(0, Reach) + Vector3.up * .1f, Palette.ShadeLight, 1.6f);
         if (any) { Fx.Shake = Mathf.Max(Fx.Shake, .1f + .08f * Power); Fx.Stop(.045f + .015f * Power); if (Shade.Heal > 0) Heal(Shade.Heal); }
     }
@@ -130,7 +131,7 @@ public class Player : MonoBehaviour
     public void Hurt(float dmg, Vector3 push)
     {
         if (Invulnerable || Game.I.State != GameState.Playing) return;
-        Hp -= dmg; hurt = .7f; knock = push; body.Hit(push, 1.1f); body.Flash(.15f, Palette.Rose); Fx.Shake = .35f; Fx.Stop(.07f); Sfx.Play("hurt");
+        dmg *= 1 - .13f * Plate; Hp -= dmg; hurt = .7f; knock = push; body.Hit(push, 1.1f); body.Flash(.15f, Palette.Rose); Fx.Shake = .35f; Fx.Stop(.07f); Sfx.Play("hurt");
         Hud.Float(transform.position + Vector3.up * 1.8f, Mathf.CeilToInt(dmg).ToString(), Palette.Rose); Fx.Burst(transform.position + Vector3.up * .8f, 10, 3, Palette.Rose, Palette.Cloak);
         if (Hp <= 0) { Hp = 0; body.Die(push); Game.I.Lose("The Hollows took your shadow."); }
     }

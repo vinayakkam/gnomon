@@ -23,7 +23,7 @@ public class Enemy : MonoBehaviour
         };
         e.Hp = e.MaxHp; e.body = Body.Make(g, k.ToString().ToLower());
         e.anim = Random.value * 9; Game.I.Enemies.Add(e);
-        if (k == Kind.King) { e.halo = new Lamp { Col = Palette.GoldLight * 2.4f, Range = 12, Flicker = .1f }; World.I.Lamps.Add(e.halo); e.s = S.Rest; e.Brain = g.AddComponent<King>(); e.Brain.Take(e, e.body); }
+        if (k == Kind.King) { e.halo = new Lamp { Col = Palette.Gold * 1.5f, Range = 12, Flicker = .1f }; World.I.Lamps.Add(e.halo); e.s = S.Rest; e.Brain = g.AddComponent<King>(); e.Brain.Take(e, e.body); }
         return e;
     }
 
@@ -102,6 +102,7 @@ public class Enemy : MonoBehaviour
         if (Brain) { Brain.End(); Hp = 0; Sfx.Play("break"); Fx.Shake = .8f; Fx.Stop(.25f); Fx.Burst(transform.position + Vector3.up * 2, 60, 7, Palette.Gold, Palette.GoldLight, Palette.Ember); Game.I.Killed(this); return; }   // he kneels; the rest is story
         Sfx.Play("kill"); Fx.Burst(transform.position + Vector3.up * .7f, 9, 4, Palette.Hollow, Palette.ShadeLight, Palette.HollowDark);
         if (Site == 9 || Random.value < (Kind == Kind.Stag ? 1 : .3f)) Pickup.Drop("heart", transform.position, 0);
+        for (int i = 0; i < (Kind == Kind.Stag ? 5 : Kind == Kind.Hound ? 2 : 1); i++) if (Site != 9) { var r = Random.insideUnitCircle * .5f; Pickup.Drop("shard", transform.position + new Vector3(r.x, 0, r.y), 0); }
         body.Shake = 0; body.Die(knock); Destroy(this); Game.I.Killed(this); Game.I.P.Gain(xp);
     }
     void OnDestroy() { if (halo != null && World.I) World.I.Lamps.Remove(halo); }
@@ -142,10 +143,11 @@ public class Pickup : MonoBehaviour
         t += Time.deltaTime; b.Lift = (kind == "hour" ? .95f : .3f) + Mathf.Sin(t * 3) * .08f;
         if (kind == "hour" && Random.value < Time.deltaTime * 8) Fx.Bit(transform.position + Vector3.up * .7f, Palette.Gold, 1.5f, .08f);
         var d = Game.I.P.transform.position - transform.position; d.y = 0; if (Game.I.State != GameState.Playing || t < .4f) return;
-        if (kind == "heart" && d.magnitude < 2.2f && Game.I.P.Hp < Game.I.P.MaxHp) transform.position += d.normalized * Time.deltaTime * 5;
+        if (kind == "shard" && d.magnitude < 3.2f || kind == "heart" && d.magnitude < 2.2f && Game.I.P.Hp < Game.I.P.MaxHp) transform.position += d.normalized * Time.deltaTime * (kind == "shard" ? 8 : 5);
         if (d.magnitude > .8f || kind == "heart" && Game.I.P.Hp >= Game.I.P.MaxHp) return;
         Fx.Burst(transform.position + Vector3.up * .7f, 12, 3, kind == "heart" ? Palette.Rose : Palette.Gold, Palette.GoldLight);
         if (kind == "heart") { Game.I.P.Heal(18); Sfx.Play("pickup"); Hud.Float(transform.position + Vector3.up, "+18", Palette.Rose); }
+        else if (kind == "shard") Game.I.TakeShard(1);
         else Game.I.TakeHour(id);
         if (l != null) World.I.Lamps.Remove(l); Destroy(gameObject);
     }

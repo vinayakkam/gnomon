@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
-public enum GameState { Title, Playing, Talking, Leveling, Paused, Scene, Choosing, Won, Lost }
+public enum GameState { Title, Playing, Talking, Trading, Leveling, Paused, Scene, Choosing, Won, Lost }
 
 /// Owns the run: sets the world up, tracks the quest and decides when it is won or lost. The story itself is in Story.cs.
 public partial class Game : MonoBehaviour
@@ -36,7 +36,7 @@ public partial class Game : MonoBehaviour
 
     void Awake()
     {
-        I = this; Time.timeScale = 1; Application.targetFrameRate = 120;
+        I = this; Lost.Here.Clear(); Time.timeScale = 1; Application.targetFrameRate = 120;
         Screen_ = new RenderTexture(PixelW, PixelH, 24, RenderTextureFormat.Default) { filterMode = FilterMode.Point, name = "Pixels" };
         var c = new GameObject("Pixel camera") { tag = "MainCamera" }; cam = c.AddComponent<Camera>(); c.AddComponent<AudioListener>();
         cam.fieldOfView = 52; cam.clearFlags = CameraClearFlags.Skybox; cam.targetTexture = Screen_; cam.nearClipPlane = .2f; cam.farClipPlane = 320;
@@ -48,7 +48,7 @@ public partial class Game : MonoBehaviour
         new GameObject("Sound").AddComponent<Sfx>(); new GameObject("Effects").AddComponent<Fx>();
         new GameObject("World").AddComponent<World>(); Sun = new GameObject("Sun").AddComponent<Sun>();
         P = new GameObject("Gnomon").AddComponent<Player>(); P.transform.position = new(31.6f, 0, 7);
-        vesper = Person("vesper", World.VesperPos); child = Person("pip", World.ChildPos);
+        vesper = Person("vesper", World.VesperPos); child = Person("pip", World.ChildPos); Settlers();
         new GameObject("HUD").AddComponent<Hud>(); Populate(); look = P.transform.position + Vector3.up;
     }
     static Body Person(string tex, Vector2 at) { var g = new GameObject(tex); g.transform.position = new(at.x, 0, at.y); return Body.Make(g, tex); }
@@ -80,17 +80,15 @@ public partial class Game : MonoBehaviour
             case GameState.Won or GameState.Lost: if (Hud.I.EndReady && (In.Use || In.Attack)) { if (CanRetry) StandUp(); else Restart(); } break;
         }
         // Villagers look at you when you come close.
-        if (State != GameState.Scene) foreach (var v in new[] { vesper, child }) { var d = P.transform.position - v.transform.position; v.Facing = d.magnitude < 6 ? d : Vector3.back; }
-        Cursor.lockState = HoldMouse && Application.isFocused && (State is GameState.Playing or GameState.Talking or GameState.Leveling or GameState.Scene or GameState.Choosing) ? CursorLockMode.Locked : CursorLockMode.None;
+        if (State != GameState.Scene) foreach (var n in people) { var v = n.Body; if (v == smith) { v.Facing = Vector3.back; continue; } var d = P.transform.position - v.transform.position; v.Facing = d.magnitude < 6 ? d : Vector3.back; }
+        Cursor.lockState = HoldMouse && Application.isFocused && (State is GameState.Playing or GameState.Talking or GameState.Leveling or GameState.Trading or GameState.Scene or GameState.Choosing) ? CursorLockMode.Locked : CursorLockMode.None;
     }
 
     void Play()
     {
         if (In.Pause) { Set(GameState.Paused); return; }
         var p = P.transform.position;
-        bool nearV = Near(World.VesperPos), nearC = Near(World.ChildPos);
-        Hud.I.Prompt = nearV || nearC ? "E  TALK" : "";
-        if (In.Use && nearV) TalkVesper(); else if (In.Use && nearC) TalkPip();
+        Village(); if (State != GameState.Playing) return;
         for (int i = 0; i < 3; i++)
             if (!cleared[i] && Enemies.TrueForAll(e => e.Site != i))
             {
@@ -99,7 +97,6 @@ public partial class Game : MonoBehaviour
         if (HourCount == 3 && !Boss && p.z > 60) { Arrive(); return; }
         if (Sun.Day >= 1) Lose("The sun has set on a broken dial. It will not rise again.");
     }
-    bool Near(Vector2 q) => (new Vector2(P.transform.position.x, P.transform.position.z) - q).magnitude < 1.7f;
 
     string speaker;
     void Talk(string who, params string[] what) => Talk(who, null, what);
@@ -146,7 +143,7 @@ public partial class Game : MonoBehaviour
         }
         var rot = Quaternion.Euler(pitch, Yaw, 0); var at = look + rot * new Vector3(State == GameState.Title ? 0 : .45f, 0, 0); var back = rot * Vector3.back;
         // Come closer when a hillside is in the way.
-        float free = dist; for (float d = .8f; d <= dist; d += .2f) { var q = at + back * d; if (q.y < World.I.Height(q.x, q.z) + .3f) { free = Mathf.Max(.8f, d - .2f); break; } }
+        float free = dist; for (float d = .8f; d <= dist; d += .2f) { var q = at + back * d; if (q.y < World.I.Height(q.x, q.z) + .3f || Boss && d > 3.6f && new Vector2(q.x - World.Dial.x, q.z - World.Dial.y).magnitude > 9.2f) { free = Mathf.Max(.8f, d - .2f); break; } }
         reach = free < reach ? Mathf.Lerp(reach, free, 1 - Mathf.Exp(-22 * dt)) : Mathf.Lerp(reach, free, 1 - Mathf.Exp(-4 * dt));
         cam.transform.SetPositionAndRotation(at + back * reach + Shaken(rot), rot); Shader.SetGlobalVector("_Focus", look);
     }

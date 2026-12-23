@@ -30,6 +30,7 @@ public partial class Body : MonoBehaviour
     public void Flash(float s = .12f, Color? c = null) { flash = s; flashCol = c ?? Palette.GoldLight; }
     public Color Tint { set { if (value == tint) return; tint = value; for (int i = 0; i < mats.Count; i++) mats[i].SetColor("_Tint", baseTint[i] * value); } }
     public float Glow { set { for (int i = 0; i < mats.Count; i++) mats[i].SetFloat("_Glow", baseGlow[i] + value); } }
+    public bool CastsShadow { set { foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = value ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; } }
     public bool Visible { set => root.gameObject.SetActive(value); }
     public void HoldLamp(bool on) { if (j.TryGetValue("lamp", out var l)) l.gameObject.SetActive(on); }
     /// For the shadow only: which way it falls, how long it is and how wide.

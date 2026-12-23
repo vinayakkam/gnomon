@@ -3,12 +3,12 @@ using UnityEngine;
 /// The three heroes, the weapons they carry, the guard, bear and raven, and the small things that lie about.
 public partial class Body
 {
-    /// 0 travelling clothes, 1 the night plate, 2 the night plate and the crown.
+    /// 0 travelling clothes, 1 the night plate, 2 the night plate and the crown, 3 the gold mask, 4 midnight and noon in one.
     public static int Regal;
     /// Armour forged out of night-iron: black plates with gold edges, a closed mask with two violet eyes, a high collar and a long cloak.
     void NightPlate()
     {
-        Color iron = C(0x7E8596), dull = C(0x4B5060), pit = C(0x14151D), gold = C(0xC78A32), leather = C(0x3E2C22), cloth = Regal == 3 ? C(0x4A2A66) : Hero == 1 ? C(0x8A2430) : Hero == 2 ? C(0x2C3F86) : C(0x1D5F4C), eye = Regal == 3 ? C(0xFFD98A) : C(0xB892FF);
+        bool all = Regal == 4; Color iron = all ? C(0x343A5C) : C(0x7E8596), dull = all ? C(0x1E2138) : C(0x4B5060), pit = C(0x14151D), gold = all ? C(0xD0912C) : C(0xC78A32), leather = C(0x3E2C22), cloth = all ? C(0x27357E) : Regal == 3 ? C(0x4A2A66) : Hero == 1 ? C(0x8A2430) : Hero == 2 ? C(0x2C3F86) : C(0x1D5F4C), eye = Regal >= 3 ? C(0xFFD98A) : C(0xB892FF);
         Person(new Look { Coat = cloth * .62f, CoatDark = cloth * .4f, Trim = leather, Shirt = pit, Trousers = C(0x23232E), Boot = dull, Skin = pit, Hair = pit, Metal = gold, Gloves = true, Shoulder = Hero == 1 ? .27f : .3f, Bulk = Hero == 1 ? 1 : 1.12f, Hem = -.52f, Flare = .31f }); var chest = j["chest"]; var head = J("head", chest, V(0, .5f, .015f));
         // A breastplate in clean sheets: chest, three bands over the belly, dark seams, and one gold line round the edge.
         Vox(chest, .024f, v => { v.Limb(V(0, .03f, .01f), V(0, .2f, .015f), W(.2f, .165f), W(.24f, .19f), dull, 3.6f, .05f, Metal).Limb(V(0, .18f, .02f), V(0, .43f, .01f), W(.275f, .205f), W(.25f, .175f), iron, 3.4f, .05f, Metal); foreach (int s in new[] { -1, 1 }) v.Ball(V(s * .115f, .3f, .135f), V(.13f, .1f, .1f), iron, 2.8f, Metal);
@@ -24,7 +24,7 @@ public partial class Body
             Vox(j["shin" + e], .026f, v => v.Limb(V(0, -.03f, .01f), V(0, -.35f, .01f), W(.098f, .106f), W(.086f, .096f), iron, 3.4f, 0, Metal).Ball(V(0, .02f, .075f), V(.08f, .09f, .065f), iron * 1.12f, 2.6f, Metal).Paint(gold, p => p.y < -.325f || p.y > -.075f && p.y < -.052f, Metal).Paint(pit, p => p.z > .08f && Mathf.Abs(p.x) < .01f && p.y < -.09f));
         }
         // The face is a mask: heavy brow, deep eyes, hard cheeks, a mouth that is only a line. Night-iron first; later, the last of the sun.
-        Color face = Regal == 3 ? C(0xBC8230) : iron, line = Regal == 3 ? C(0x4A2510) : pit; Vox(head, .022f, v => v.Limb(V(0, -.09f, -.02f), V(0, .27f, -.02f), W(.12f, .13f), W(.12f, .13f), pit, 3)); int bare = head.childCount; Vox(head, .0155f, v =>
+        Color face = all ? C(0xB57A26) : Regal == 3 ? C(0xBC8230) : iron, line = all ? C(0x3A2030) : Regal == 3 ? C(0x4A2510) : pit; Vox(head, .022f, v => v.Limb(V(0, -.09f, -.02f), V(0, .27f, -.02f), W(.12f, .13f), W(.12f, .13f), pit, 3)); int bare = head.childCount; Vox(head, .0155f, v =>
         {
             float Wide(float y) => y < -.04f ? Mathf.Lerp(.052f, .1f, (y + .115f) / .075f) : y < .09f ? Mathf.Lerp(.1f, .128f, (y + .04f) / .13f) : Mathf.Lerp(.128f, .116f, (y - .09f) / .17f);
             float Deep(float x, float y)
@@ -48,7 +48,22 @@ public partial class Body
             var g = C(0xDDA03C); v.Limb(V(0, .225f, -.015f), V(0, .275f, -.018f), W(.2f, .222f), W(.198f, .22f), g, 2.4f, .03f, Metal).Tone(p => p.y < .24f || p.y > .262f ? 1.1f : .7f);
             for (int i = 0; i < 8; i++) { float a = i * Mathf.PI / 4, x = Mathf.Sin(a), z = Mathf.Cos(a), h = i == 0 ? .21f : i % 2 == 0 ? .15f : .1f; v.Limb(V(x * .186f, .265f, z * .207f - .015f), V(x * .2f, .27f + h, z * .22f - .015f), W(.042f, .026f), W(.006f, .006f), g, 2.4f, 0, Metal); if (i % 2 == 0) v.Ball(V(x * .19f, .285f, z * .212f - .015f), V(.03f, .03f, .03f), g * 1.1f, 2, Metal); } v.Ball(V(0, .262f, .212f), V(.03f, .036f, .022f), eye, 2, Glows);
         });
-        Vox(J("back", chest, V(0, 0, 0)), .03f, v => v.Box(V(0, .2f, -.23f), V(.1f, .1f, .04f), gold, Metal)); Cape(chest, cloth, cloth * .5f, gold, Regal >= 2 ? 1.02f : .9f, Regal >= 2 ? .42f : .36f, false); Weapons(leather, gold); var l = J("lamp", j["foreL"], V(0, -.33f, .02f)); Vox(l, .025f, v => Lantern(v, V(0, -.5f, 0), 1)); Height = Regal >= 2 ? 2.2f : 2.05f; size = 1.04f;
+        Vox(J("back", chest, V(0, 0, 0)), .03f, v => v.Box(V(0, .2f, -.23f), V(.1f, .1f, .04f), gold, Metal)); Cape(chest, cloth, cloth * .5f, gold, all ? 1.12f : Regal >= 2 ? 1.02f : .9f, all ? .56f : Regal >= 2 ? .42f : .36f, false); if (all) Ultimate(chest, iron, gold, eye); Weapons(leather, gold); var l = J("lamp", j["foreL"], V(0, -.33f, .02f)); Vox(l, .025f, v => Lantern(v, V(0, -.5f, 0), 1)); Height = Regal >= 2 ? 2.2f : 2.05f; size = 1.04f;
+    }
+
+    /// What midnight and noon add when they agree: winged shoulders, veins of light in the plate, a sun-crown, and the wheel of the hours behind the head.
+    void Ultimate(Transform chest, Color iron, Color gold, Color light)
+    {
+        foreach (int s in new[] { -1, 1 })
+        {
+            string e = s < 0 ? "L" : "R"; Vox(j["arm" + e], .024f, v => { for (int i = 0; i < 4; i++) { float k = i * .055f; v.Limb(V(s * (.03f + k * .6f), .06f + k * .2f, .03f - k), V(s * (.2f + k * 1.5f), .3f - k * .9f, -.02f - k * 1.4f), W(.045f, .09f), W(.008f, .02f), i % 2 == 0 ? gold : iron, 2.6f, 0, Metal); } v.Limb(V(s * .03f, .05f, 0), V(s * .03f, .1f, 0), W(.13f, .14f), W(.08f, .09f), gold, 2.4f, 0, Metal).Ball(V(s * .06f, .02f, .165f), V(.045f, .045f, .03f), light, 2, Glows); });
+            Vox(j["fore" + e], .022f, v => { for (int i = 0; i < 3; i++) v.Limb(V(s * .09f, -.06f - i * .06f, -.02f), V(s * .19f, .0f - i * .06f, -.09f), W(.025f, .045f), W(.006f, .01f), gold, 2.4f, 0, Metal); v.Fill(V(-.02f, -.21f, .05f), V(.02f, -.06f, .13f), light, p => Mathf.Abs(p.x + Mathf.Sin(p.y * 60) * .008f) < .011f && p.z > .088f, Glows); });
+            Vox(j["shin" + e], .024f, v => v.Limb(V(0, .02f, .1f), V(0, .16f, .14f), W(.05f, .035f), W(.008f, .008f), gold, 2.4f, 0, Metal).Fill(V(-.02f, -.3f, .06f), V(.02f, -.1f, .13f), light, p => Mathf.Abs(p.x + Mathf.Sin(p.y * 50) * .008f) < .012f && p.z > .095f, Glows));
+        }
+        // Light runs out from the heart along the plate.
+        Vox(chest, .02f, v => v.Fill(V(-.24f, .06f, .12f), V(.24f, .42f, .27f), light, p => { float a = Mathf.Abs(p.x), y = p.y - .315f, r = new Vector2(a, y).magnitude, q = Mathf.Repeat(Mathf.Atan2(a, y) / .785f + .5f, 1) - .5f; return r > .085f && r < .2f && Mathf.Abs(q) * r < .013f && p.z > .185f - a * a * 1.6f && p.z < .225f - a * a * 1.6f; }, Glows).Ball(V(0, .315f, .27f), V(.05f, .05f, .03f), light, 2, Glows));
+        Vox(j["head"], .02f, v => { for (int i = 0; i < 7; i++) { float a = (i - 3) * .42f, x = Mathf.Sin(a), z = Mathf.Cos(a), h = i == 3 ? .4f : i % 2 == 1 ? .3f : .22f; v.Limb(V(x * .19f, .27f, z * .21f - .015f), V(x * .25f, .27f + h, z * .24f - .03f), W(.05f, .024f), W(.006f, .006f), gold, 2.4f, 0, Metal).Ball(V(x * .2f, .3f, z * .225f - .015f), V(.024f, .034f, .02f), light, 2, Glows); } });
+        var halo = J("halo", chest, V(0, .62f, -.36f)); Vox(halo, .03f, v => { v.Fill(V(-1.15f, -1.15f, -.04f), V(1.15f, 1.15f, .04f), gold, p => { float r = new Vector2(p.x, p.y).magnitude, a = Mathf.Repeat(Mathf.Atan2(p.x, p.y) / Mathf.PI * 12 + .5f, 1) - .5f; int k = Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(p.x, p.y) / Mathf.PI * 12 + 24, 24)) % 24; float far = k % 6 == 0 ? 1.12f : k % 2 == 0 ? .92f : .8f; return Mathf.Abs(r - .68f) < .036f || Mathf.Abs(r - .5f) < .018f || r > .7f && r < far && Mathf.Abs(a) < (far - r) * (k % 2 == 0 ? 1.1f : .8f) || r > .5f && r < .68f && k % 2 == 0 && Mathf.Abs(a) * r < .03f; }, Metal).Paint(light, p => { float r = new Vector2(p.x, p.y).magnitude; return Mathf.Abs(r - .68f) < .013f; }, Glows); for (int i = 0; i < 12; i++) { float a = i * Mathf.PI / 6; v.Ball(V(Mathf.Sin(a) * .59f, Mathf.Cos(a) * .59f, 0), V(.032f, .032f, .05f), light, 2, Glows); } }); halo.gameObject.AddComponent<Spin>().Axis = Vector3.forward * 14;
     }
 
     void Gnomon()

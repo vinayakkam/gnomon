@@ -37,14 +37,14 @@ public partial class World : MonoBehaviour
     static float Pool(float x, float z) { float d = 9; foreach (var (c, r) in pools) d = Mathf.Min(d, new Vector2((x - c.x) / r.x, (z - c.y) / r.y).magnitude); return d + (N(x, z, .5f, 9) - .5f) * .25f; }
     public float Height(float x, float z)
     {
-        float e = Edge(x, z), h = 0;
+        if (x > 500) return 0; float e = Edge(x, z), h = 0;
         if (e > 0) h = Step(0, 6, e) * (2.6f + 3.4f * N(x, z, .09f, 5)) + Step(0, 2.4f, e) * (N(x, z, .35f, 3) * 1.5f) + Mathf.Max(0, e - 5) * .16f * (.4f + N(x, z, .06f, 8) * 1.6f) + Step(25, 90, e) * N(x, z, .021f, 2) * 46;
         float p = Pool(x, z); return h - 1.1f * (1 - Step(.55f, 1.08f, p));
     }
 
     void Awake()
     {
-        I = this; Risen = false;
+        I = this; Risen = Grand = false;
         for (int x = 0; x < W; x++) for (int z = 0; z < H; z++) solid[x, z] = Edge(x + .5f, z + .5f) > .35f || Pool(x + .5f, z + .5f) < 1.02f || x < 1 || z < 1 || x > W - 2 || z > H - 2;
         Buildings(); FarPlaces(); Ground(); Water(); Forest(); Grass();
         foreach (var (m, s) in parts) s.Put(m, Art.Scene(m), transform);

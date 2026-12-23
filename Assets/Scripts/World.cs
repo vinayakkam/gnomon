@@ -20,7 +20,7 @@ public partial class World : MonoBehaviour
 
     readonly bool[,] solid = new bool[W, H]; public readonly List<Lamp> Lamps = new();
     GameObject gate; readonly System.Random rnd = new(11); readonly Dictionary<string, Shape> parts = new();
-    Shape S(string mat) => parts.TryGetValue(mat, out var s) ? s : parts[mat] = new Shape();
+    bool ivory; Shape S(string mat) => ivory && mat is "keep" or "stone" or "pale" && ivory ? S2(mat switch { "keep" => "ivory", "stone" => "plinth", _ => "marble" }) : S2(mat); Shape S2(string mat) => parts.TryGetValue(mat, out var s) ? s : parts[mat] = new Shape();
     float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
     static Vector3 V(float x, float y, float z) => new(x, y, z);
     static float Step(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
@@ -37,7 +37,7 @@ public partial class World : MonoBehaviour
     static float Pool(float x, float z) { float d = 9; foreach (var (c, r) in pools) d = Mathf.Min(d, new Vector2((x - c.x) / r.x, (z - c.y) / r.y).magnitude); return d + (N(x, z, .5f, 9) - .5f) * .25f; }
     public float Height(float x, float z)
     {
-        if (x > 500) return 0; float e = Edge(x, z), h = 0;
+        if (x > 500) return Mathf.Abs(x - 1000) < 11.4f && z > 26 && z < 44 ? Stair(z) : 0; float e = Edge(x, z), h = 0;
         if (e > 0) h = Step(0, 6, e) * (2.6f + 3.4f * N(x, z, .09f, 5)) + Step(0, 2.4f, e) * (N(x, z, .35f, 3) * 1.5f) + Mathf.Max(0, e - 5) * .16f * (.4f + N(x, z, .06f, 8) * 1.6f) + Step(25, 90, e) * N(x, z, .021f, 2) * 46;
         float p = Pool(x, z); return h - 1.1f * (1 - Step(.55f, 1.08f, p));
     }
@@ -205,7 +205,7 @@ public partial class World : MonoBehaviour
     static bool House(float x, float z) => (x > 19.5f && x < 25.5f && z > 13.3f && z < 18.5f) || (x > 34.5f && x < 40.5f && z > 14.3f && z < 19.5f) || (x > 34.5f && x < 39.5f && z > 5.3f && z < 10.5f);
 
     // ---------- questions the game asks ----------
-    public bool Solid(float x, float z) { int a = Mathf.FloorToInt(x), b = Mathf.FloorToInt(z); return a < 0 || b < 0 || a >= W || b >= H || solid[a, b]; }
+    public bool Solid(float x, float z) { if (x > 500) return Walled(x - 1000, z); int a = Mathf.FloorToInt(x), b = Mathf.FloorToInt(z); return a < 0 || b < 0 || a >= W || b >= H || solid[a, b]; }
     bool Hits(float x, float z, float r) => Solid(x - r, z - r) || Solid(x + r, z - r) || Solid(x - r, z + r) || Solid(x + r, z + r);
     /// Slides along walls instead of stopping. Returns true if something was in the way.
     public bool Move(ref Vector3 p, Vector3 d, float r)

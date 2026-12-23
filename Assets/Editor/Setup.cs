@@ -49,7 +49,7 @@ public static class Setup
     [MenuItem("Gnomon/Build Windows game")]
     public static void Build() => Make("Build/Gnomon.exe");
     [MenuItem("Gnomon/Build test player")]
-    public static void BuildTest() => Make("TestBuild/Gnomon.exe", "GNOMON_TEST");
+    public static void BuildTest() => Make(System.Environment.GetEnvironmentVariable("GNOMON_OUT") ?? "TestBuild/Gnomon.exe", "GNOMON_TEST");
 
     /// Saves every texture, lit from the side, as one picture in Logs.
     [MenuItem("Gnomon/Save texture sheet")]

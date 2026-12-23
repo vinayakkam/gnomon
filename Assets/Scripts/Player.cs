@@ -76,7 +76,7 @@ public class Player : MonoBehaviour
             Source = "LANTERN"; d = fromLamp.magnitude > .15f ? fromLamp.normalized : face;
             len = Mathf.Max(.9f, fromLamp.magnitude * Tall / (LampTop - Tall) * .8f);
         }
-        else if (boss && (boss.transform.position - me).magnitude < 13)
+        else if (boss && (boss.transform.position - me).magnitude < 13 && Game.I.State != GameState.Scene)
         {
             Source = "NOON KING"; d = me - boss.transform.position; d.y = 0; len = .9f + d.magnitude * .35f; d.Normalize();
         }
@@ -116,6 +116,12 @@ public class Player : MonoBehaviour
         Fx.Burst((LampOut ? lampPos : transform.position) + Vector3.up * .5f, 8, 2, Palette.Gold, Palette.GoldLight);
         lampBody.Visible = LampOut; body.HoldLamp(!LampOut);
     }
+
+    public void TakeLamp() { if (LampOut) ToggleLamp(); }
+    public Body Figure => body;
+    /// Stands up again where the story puts you.
+    public void Revive(Vector3 at) { body.Revive(); transform.position = at; Hp = MaxHp; hurt = 1; dash = dashWait = wait = 0; knock = vel = Vector3.zero; face = Vector3.forward; body.Facing = face; TakeLamp(); }
+    public void Look(Vector3 dir) { face = dir; body.Facing = dir; }
 
     public void Wear(int i) { Form = i; for (int k = 0; k < shades.Count; k++) shades[k].Visible = Forms.Count > i && ShadeForm.All[k] == Shade; Sfx.Play("click"); Fx.Burst(transform.position + Dir, 10, 2, Palette.ShadeLight); }
     public void Learn(int id) { Forms.Add(ShadeForm.All[id]); Wear(Forms.Count - 1); }

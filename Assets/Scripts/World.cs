@@ -191,9 +191,11 @@ public class World : MonoBehaviour
     }
     public void OpenGate()
     {
-        if (!gate) return; for (int i = 0; i < 60; i++) Fx.Bit(new(Random.Range(27.4f, 32.6f), Random.Range(0f, 3), 57.4f), Palette.ShadeLight, 3);
-        Destroy(gate); for (int x = 27; x < 33; x++) solid[x, 57] = false;
+        if (!gate.activeSelf) return; for (int i = 0; i < 60; i++) Fx.Bit(new(Random.Range(27.4f, 32.6f), Random.Range(0f, 3), 57.4f), Palette.ShadeLight, 3);
+        Gate(false);
     }
+    /// The King shuts the ward behind you.
+    public void Gate(bool shut) { gate.SetActive(shut); for (int x = 27; x < 33; x++) solid[x, 57] = shut; }
     static readonly Vector4[] lp = new Vector4[16], lc = new Vector4[16];
     void LateUpdate()
     {

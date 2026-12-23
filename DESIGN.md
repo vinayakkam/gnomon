@@ -66,6 +66,7 @@ the right side, or by putting your lantern behind you. The sun stands still whil
 ## After the King
 - **The castle.** When the Noon King falls, the hill behind the Great Dial opens and the Evening Castle builds itself:
   gatehouse, garden yard, great hall and throne, library, armoury, feast hall, a garden for Ilse, and a room that hums.
+  It is Gothic: steep slate spires, pointed stained-glass windows, flying buttresses, and stone ribs over the hall (`Gothic.cs`).
   The Dial becomes a market with six stalls.
 - **The night plate.** Three of the deep folk forge it, and it puts itself on you in the air. It is strong, and it is a
   curse: it never comes off, and every weapon power costs a little health.
@@ -76,3 +77,7 @@ the right side, or by putting your lantern behind you. The sun stands still whil
 - **The mask.** A year later the Empress of Noon comes for Pip. The mask shows the one evening where everybody lives.
   It costs three memories (or three pieces of the valley's joy) to raise the engines, and then she arrives: three
   phases, each adding attacks and taking none away. Catch the noon, or let it set.
+- **The last fight** (`Empress.cs`). A red sky, the noon hanging over the plaza and a ring of fire that grows with each
+  phase. She has a three-cut combo, a crushing blow, a leap, lines of sun spears, and later a spiral of light and the
+  whole noon at once: everything burns except a few pools of shadow. When the engines answer she goes down, and that is
+  the time to hit her.

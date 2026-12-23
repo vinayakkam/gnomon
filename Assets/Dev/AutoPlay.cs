@@ -7,11 +7,13 @@ using UnityEngine;
 /// Only compiled into the test build (Gnomon > Build test player); the real game never contains it.
 public class AutoPlay : MonoBehaviour
 {
+    /// Which ending the test player picks: 0 sunset, 1 noon.
+    public static int Ending; float sceneShot;
     static string dir; static int errors; int shots; float began; string last = "";
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Go()
     {
-        var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-shots"); dir = i > 0 ? a[i + 1] : "Shots"; Directory.CreateDirectory(dir);
+        var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-shots"); dir = i > 0 ? a[i + 1] : "Shots"; Ending = System.Array.IndexOf(a, "-noon") > 0 ? 1 : 0; Directory.CreateDirectory(dir);
         Application.runInBackground = true; var g = new GameObject("AutoPlay"); DontDestroyOnLoad(g); g.AddComponent<AutoPlay>();
         Application.logMessageReceived += (m, s, t) => { if ((t is LogType.Error or LogType.Exception) && ++errors <= 10) File.AppendAllText(Path.Combine(dir, "log.txt"), "ERROR " + m + "\n" + s + "\n"); };
     }
@@ -43,7 +45,7 @@ public class AutoPlay : MonoBehaviour
         g.Sun.Day = .3f; g.Yaw = 62; g.P.transform.position = new(30, 0, 18); for (int i = 0; i < 26; i++) { In.BotMove = new(0, 1); yield return new WaitForSeconds(.02f); } for (int i = 0; i < 8; i++) { In.BotMove = new(0, 1); Shot("run" + i); yield return new WaitForSeconds(.066f); } In.BotMove = Vector2.zero;
         yield return new WaitForSeconds(.5f); In.BotAttack = true; yield return null; In.BotAttack = false; for (int i = 0; i < 8; i++) { Shot("swing" + i); yield return new WaitForSeconds(.05f); }
         // One of each, close up.
-        g.Enemies.Clear(); foreach (var (k, x) in new[] { (Kind.Wisp, -2.6f), (Kind.Hound, -.9f), (Kind.Moth, 1.1f), (Kind.King, 3.4f) }) { var o = new GameObject("Show " + k); o.transform.position = new(30 + x, 0, 15.5f); var b = Body.Make(o, k.ToString().ToLower()); b.Facing = k == Kind.Hound ? new Vector3(-1, 0, -.6f) : Vector3.back; }
+        g.Enemies.Clear(); foreach (var (k, x) in new[] { (Kind.Wisp, -2.8f), (Kind.Hound, -1.2f), (Kind.Moth, .8f), (Kind.Stag, 2.4f), (Kind.King, 4.6f) }) { var o = new GameObject("Show " + k); o.transform.position = new(30 + x, 0, 15.5f); var b = Body.Make(o, k.ToString().ToLower()); b.Facing = k == Kind.Hound ? new Vector3(-1, 0, -.6f) : Vector3.back; }
         yield return At("creatures", 30.4f, 13, 0, .3f);
         int fi = 0; var show = FindObjectsByType<Body>(FindObjectsSortMode.None); foreach (var b in show) if (b.name.StartsWith("Show")) { b.Windup = 1; } yield return new WaitForSeconds(.4f); Shot("windup"); yield return null; foreach (var b in show) if (b.name.StartsWith("Show")) { b.Windup = 0; b.Strike = 1; b.Facing = Vector3.back; } yield return new WaitForSeconds(.14f); Shot("strike"); yield return new WaitForSeconds(.5f);
         foreach (var b in show) if (b.name.StartsWith("Show")) b.Die(new Vector3(.3f, 0, 1)); for (; fi < 4; fi++) { yield return new WaitForSeconds(.28f); Shot("death" + fi); } yield return new WaitForSeconds(.3f);
@@ -52,17 +54,19 @@ public class AutoPlay : MonoBehaviour
     IEnumerator Play()
     {
         began = Time.realtimeSinceStartup; float nextLog = 0; int seenFights = 0; float stuck = 0; Vector3 old = Vector3.zero; bool lampShot = false, bossShot = false, far = false;
-        while (Game.I.State is not (GameState.Won or GameState.Lost) && Time.realtimeSinceStartup - began < 300)
+        while (Game.I.State is not (GameState.Won or GameState.Lost) && Time.realtimeSinceStartup - began < 900)
         {
             Clear(); var g = Game.I; var p = g.P; var me = p.transform.position;
             if (g.State.ToString() != last) { last = g.State.ToString(); Log(last + " " + g.Objective); if (g.State is GameState.Talking or GameState.Leveling) { yield return new WaitForSecondsRealtime(1.2f); Shot(last.ToLower()); yield return new WaitForSecondsRealtime(.2f); } }
             if (g.State == GameState.Title) In.BotAny = true;
             else if (g.State == GameState.Talking) { In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.1f); continue; }
+            else if (g.State == GameState.Scene) { if (Time.unscaledTime > sceneShot) { sceneShot = Time.unscaledTime + 3; Shot("scene"); } yield return null; continue; }
+            else if (g.State == GameState.Choosing) { Shot("choice"); yield return new WaitForSecondsRealtime(1); In.BotNum = Ending; yield return null; Clear(); In.BotUse = true; yield return null; Clear(); }
             else if (g.State == GameState.Leveling) { In.BotNum = 1; }
             else if (g.State == GameState.Playing)
             {
                 if (Time.time > nextLog) { nextLog = Time.time + 10; Log($"pos {me.x:0},{me.z:0} hp {p.Hp:0} day {g.Sun.Day:0.00} left {g.Enemies.Count} hours {g.HourCount} len {p.Length:0.0} pow {p.Power:0.0}" + (g.Boss ? $" boss {g.Boss.Hp:0}" : "")); }
-                Enemy foe = null; float best = 7.5f; foreach (var e in g.Enemies) { float d = (e.transform.position - me).magnitude; if (d < best) { best = d; foe = e; } }
+                Enemy foe = null; float best = g.Boss ? 30 : 7.5f; foreach (var e in g.Enemies) { float d = (e.transform.position - me).magnitude; if (d < best) { best = d; foe = e; } }
                 if (!g.Met) { In.BotMove = To(me, Route(me, new(World.VesperPos.x + 1, 0, World.VesperPos.y - .3f))); In.BotUse = (me - new Vector3(World.VesperPos.x, 0, World.VesperPos.y)).magnitude < 1.5f; }
                 else if (foe)
                 {
@@ -74,6 +78,7 @@ public class AutoPlay : MonoBehaviour
                     if (Vector3.Dot(p.Dir, dirTo.normalized) < .2f) In.BotMove = new Vector2(dirTo.x, dirTo.z).normalized;
                     if (p.Touches(fp, foe.Radius)) In.BotAttack = true;
                     if (best < 1.3f && Random.value < .06f) In.BotDash = true;
+                    if (g.Boss) Dodge(g, me);
                     if (In.BotAttack && ++seenFights is 3 or 40 or 90 or 160) Shot("fight");
                     if (p.LampOut && !lampShot && p.Length > 2) { lampShot = true; Shot("lantern"); }
                     if (g.Boss && !bossShot && p.LampOut) { bossShot = true; Shot("boss"); }
@@ -97,6 +102,12 @@ public class AutoPlay : MonoBehaviour
             yield return null;
         }
         Clear();
+    }
+    /// Steps out of marked ground and dashes through waves and beams, a little late, as a person would.
+    static float seen; static void Dodge(Game g, Vector3 me)
+    {
+        if (Hazard.Sweeping(me) && Random.value < .5f) { In.BotDash = true; return; } if (!Hazard.Marked(me)) { seen = 0; return; } seen += Time.deltaTime; if (seen < .25f) return;
+        for (int r = 1; r < 5; r++) for (int i = 0; i < 12; i++) { float a = i * Mathf.PI / 6; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); if (Hazard.Marked(me + d * r) || World.I.Solid(me.x + d.x * r, me.z + d.z * r)) continue; In.BotMove = new(d.x, d.z); if (seen > .4f && r > 1) In.BotDash = true; return; }
     }
     static Vector2 To(Vector3 a, Vector3 b) { var d = new Vector2(b.x - a.x, b.z - a.z); return d.magnitude < .15f ? Vector2.zero : d.normalized; }
     static float routeAt; static Vector3 way;

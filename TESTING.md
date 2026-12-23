@@ -4,7 +4,7 @@ Test build: `Setup.BuildTest`, then `TestBuild/Gnomon.exe -shots <folder>` with 
 `-look` (tour, starts with the opening scene), `-stills` (castle and axe pictures, no scenes), `-king`, `-reign`,
 `-forge`, `-mask`, `-siege`, and `-gentle` for the second choice at the end. The test player ignores the keyboard.
 
-Shorter runs: `-throne` (the forge to The End in one piece), `-finale` (the last scenes, then playing on) `-trial` (axe practice) and `-wrath` (every axe attack once, at normal speed). `-film` records each scene as a video.
+Shorter runs: `-throne` (the forge to The End in one piece), `-finale` (the last scenes, then playing on) `-trial` (axe practice), `-wrath` (every axe attack once, at normal speed) and `-alarm` (the four night alarms). `-film` records each scene as a video.
 
 ## Seen working
 - [x] Compiles and builds in Unity 6000.6.

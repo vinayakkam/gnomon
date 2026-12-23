@@ -4,34 +4,64 @@ using UnityEngine;
 /// Light that is only there for a moment: lightning, rings, beams and the dark before a storm.
 public class Storm : MonoBehaviour
 {
-    float age, life, grow; Lamp lamp; Color lampCol; static float dark; static Storm sky; readonly static Dictionary<Color, Material> mats = new();
-    static Material Glow(Color c) => mats.TryGetValue(c, out var m) && m ? m : mats[c] = Art.Surf("white", c, 1, 0, 8, 0, c == Gold ? 1.9f : 1.3f);
-    static Storm Make(string name, Shape s, Vector3 at, Color c, float life, float grow, Vector3? light, float range)
+    enum Kind { Bolt, Beam, Ring } Kind kind; float age, life, grow, power = 1; Lamp lamp; Color lampCol; static float dark; static Storm sky; static Shader shader; Material mat; Mesh mesh; Vector3 to; float thick; int strokes;
+    public static readonly Color Gold = new(1, .56f, .06f);
+
+    /// Strands of light, gathered into one mesh.
+    class Strands
     {
-        var g = new GameObject(name); g.transform.position = at; var o = g.AddComponent<Storm>(); o.life = life; o.grow = grow; s.Put("Light", Glow(c), g.transform, false); if (light != null) { o.lampCol = c * 3; o.lamp = new Lamp { Pos = light.Value, Col = o.lampCol, Range = range }; World.I.Lamps.Add(o.lamp); } return o;
+        readonly List<Vector3> v = new(), n = new(); readonly List<Vector2> uv = new(), wide = new(); readonly List<int> t = new();
+        public void Add(List<Vector3> p, float w0, float w1, float a0, float a1) { for (int i = 0; i < p.Count; i++) { float k = i / (p.Count - 1f); var d = (p[Mathf.Min(i + 1, p.Count - 1)] - p[Mathf.Max(i - 1, 0)]).normalized; for (int s = -1; s <= 1; s += 2) { v.Add(p[i]); n.Add(d); uv.Add(new(s, Mathf.Lerp(a0, a1, k))); wide.Add(new(Mathf.Lerp(w0, w1, k), 0)); } if (i > 0) { int o = v.Count - 4; t.AddRange(new[] { o, o + 1, o + 2, o + 1, o + 3, o + 2 }); } } }
+        public Mesh Make(Mesh m) { m.Clear(); m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetUVs(1, wide); m.SetTriangles(t, 0); m.RecalculateBounds(); var b = m.bounds; b.Expand(2); m.bounds = b; return m; }
     }
-    static readonly Color Gold = new(1, .66f, .16f);
-    public static void Bolt(Vector3 from, Vector3 to, float thick)
+    /// A crooked line: halve it, push the middle aside, and do the same to both halves.
+    static List<Vector3> Crooked(Vector3 a, Vector3 b, float off, float finest)
     {
-        var c = Gold; var s = new Shape(); int n = Mathf.Max(4, (int)((to - from).magnitude / 1.1f)); var side = Vector3.Cross(to - from, Vector3.up).sqrMagnitude > .1f ? Vector3.Cross(to - from, Vector3.up).normalized : Vector3.right; var other = Vector3.Cross(side, to - from).normalized; var last = Vector3.zero;
-        for (int i = 1; i <= n; i++)
-        {
-            float k = i / (float)n; var p = (to - from) * k + (i == n ? Vector3.zero : (side * Random.Range(-1f, 1) + other * Random.Range(-1f, 1)) * .55f * thick); Rod(s, last, p, .07f * thick);
-            if (Random.value < .3f && i < n) { var q = p + ((to - from).normalized + side * Random.Range(-1.2f, 1.2f) + other * Random.Range(-1.2f, 1.2f)) * 1.1f; Rod(s, p, q, .035f * thick); } last = p;
-        }
-        Make("Bolt", s, from, c, .2f, 0, to + Vector3.up, 9 * thick);
+        var p = new List<Vector3> { a, b }; while ((p[1] - p[0]).magnitude > finest && p.Count < 200) { var q = new List<Vector3> { p[0] }; for (int i = 1; i < p.Count; i++) { var d = p[i] - p[i - 1]; q.Add((p[i] + p[i - 1]) / 2 + Vector3.ProjectOnPlane(Random.onUnitSphere, d.normalized) * d.magnitude * off * Random.Range(.4f, 1)); q.Add(p[i]); } p = q; } return p;
     }
-    static void Rod(Shape s, Vector3 a, Vector3 b, float r) { var d = (b - a).normalized; var x = Vector3.Cross(d, Mathf.Abs(d.y) > .9f ? Vector3.right : Vector3.up).normalized * r; var y = Vector3.Cross(d, x).normalized * r; s.Hex(a - x - y, a + x - y, a + x + y, a - x + y, b - x - y, b + x - y, b + x + y, b - x + y); }
-    public static void Beam(Vector3 a, Vector3 b, Color c, float r) { var s = new Shape(); Rod(s, Vector3.zero, b - a, r); Make("Beam", s, a, c, .26f, 0, (a + b) / 2, 8); Fx.Burst(b, 14, 4, c, Palette.GoldLight); }
-    public static void Ring(Vector3 at, float r, Color c) { var s = new Shape(); const int n = 36; for (int i = 0; i < n; i++) { float a = i * Mathf.PI * 2 / n, b = (i + 1) * Mathf.PI * 2 / n; Rod(s, new(Mathf.Cos(a), 0, Mathf.Sin(a)), new(Mathf.Cos(b), 0, Mathf.Sin(b)), .035f); } Make("Ring", s, at + Vector3.up * .25f, c, .34f, r, at + Vector3.up, r * 1.6f); }
+    void Fork()
+    {
+        var s = new Strands(); var main = Crooked(Vector3.zero, to, .2f, .5f); s.Add(main, .34f * thick, .26f * thick, 0, 1); var all = to; float len = all.magnitude;
+        // Branches leave it downwards and never get anywhere.
+        int forks = Mathf.Clamp((int)(len / 2.2f), 2, 8); for (int i = 0; i < forks; i++) { int at = Random.Range(1, main.Count * 4 / 5); float k = at / (float)main.Count, l = Random.Range(.12f, .3f) * len * (1 - k * .5f); var d = (all.normalized + Vector3.ProjectOnPlane(Random.onUnitSphere, all.normalized) * Random.Range(.5f, 1.1f)).normalized; var limb = Crooked(main[at], main[at] + d * l, .24f, .35f); s.Add(limb, .17f * thick, .02f, k, k + .3f); if (Random.value < .6f) { int q = limb.Count / 2; s.Add(Crooked(limb[q], limb[q] + (d + Random.onUnitSphere * .8f).normalized * l * .45f, .26f, .3f), .1f * thick, .01f, k + .15f, k + .4f); } }
+        // It runs out over the ground where it lands.
+        if (all.y < -4) for (int i = 0; i < 6; i++) { float a = (i + Random.value * .8f) * 1.047f, l = Random.Range(.8f, 1.9f) * Mathf.Min(1.5f, thick); var limb = Crooked(to + Vector3.up * .1f, to + new Vector3(Mathf.Cos(a) * l, .08f, Mathf.Sin(a) * l), .22f, .25f); for (int q = 0; q < limb.Count; q++) limb[q] = new(limb[q].x, Mathf.Max(limb[q].y, to.y + .06f), limb[q].z); s.Add(limb, .13f * thick, .01f, .95f, 1.25f); }
+        s.Make(mesh);
+    }
+    static Storm Make(Kind kind, Vector3 at, Color c, float life, float hot, Vector3 light, float range)
+    {
+        var g = new GameObject(kind.ToString()); g.transform.position = at; var o = g.AddComponent<Storm>(); o.kind = kind; o.life = life; if (!shader) shader = Resources.Load<Shader>("Bolt"); o.mat = new Material(shader); o.mat.SetColor("_Tint", c); o.mat.SetFloat("_Hot", hot); o.mesh = new Mesh(); g.AddComponent<MeshFilter>().sharedMesh = o.mesh; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = o.mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        o.lampCol = c * 3.4f; o.lamp = new Lamp { Pos = light, Col = o.lampCol, Range = range }; World.I.Lamps.Add(o.lamp); return o;
+    }
+    public static void Bolt(Vector3 from, Vector3 to, float thick) { var o = Make(Kind.Bolt, from, Gold, to.y - from.y < -4 ? .46f : .26f, 1, to + Vector3.up, Mathf.Min(16, 9 + 4 * thick)); o.to = to - from; o.thick = Mathf.Clamp(thick, .6f, 1.9f); o.Fork(); Fx.Burst(to + Vector3.up * .15f, 14, 5, Palette.GoldLight, Gold); }
+    public static void Beam(Vector3 a, Vector3 b, Color c, float r) { var o = Make(Kind.Beam, a, c, .28f, .7f, (a + b) / 2, 8); var s = new Strands(); float w = Mathf.Max(.05f, r * 3.6f); s.Add(Crooked(Vector3.zero, b - a, .035f, .4f), w, w * .8f, 0, 1); s.Add(Crooked(Vector3.zero, b - a, .11f, .3f), w * .35f, w * .3f, 0, 1); s.Make(o.mesh); Fx.Burst(b, 14, 4, c, Palette.GoldLight); }
+    public static void Ring(Vector3 at, float r, Color c)
+    {
+        var o = Make(Kind.Ring, at + Vector3.up * .2f, c, .42f, .5f, at + Vector3.up, r * 1.6f); o.grow = r; var s = new Strands(); for (int q = 0; q < 2; q++) { var p = new List<Vector3>(); const int n = 56; for (int i = 0; i <= n; i++) { float a = i * Mathf.PI * 2 / n, w = 1 - q * .16f + .012f * Mathf.Sin(a * 9 + q); p.Add(new(Mathf.Cos(a) * w, q * .05f, Mathf.Sin(a) * w)); } s.Add(p, q == 0 ? .3f : .13f, q == 0 ? .3f : .13f, 0, 1); } s.Make(o.mesh);
+    }
+    /// One tongue of fire, a metre high, made of three strands that lean on each other.
+    public static Transform Flame(Transform on, Vector3 at, Color c, float wide)
+    {
+        if (!shader) shader = Resources.Load<Shader>("Bolt"); var s = new Strands(); for (int k = 0; k < 3; k++) { var p = new List<Vector3>(); float q = Random.value * 6.28f, h = k == 0 ? 1 : Random.Range(.5f, .8f), x = (k - 1) * wide * .3f; for (int i = 0; i <= 7; i++) { float u = i / 7f; p.Add(new(x * (1 - u) + Mathf.Sin(u * 5 + q) * .1f * u, u * h, Mathf.Cos(u * 4 + q) * .08f * u)); } s.Add(p, wide * (k == 0 ? 1 : .7f), .02f, 0, 1); }
+        var g = new GameObject("Flame"); g.transform.SetParent(on, false); g.transform.localPosition = at; g.AddComponent<MeshFilter>().sharedMesh = s.Make(new Mesh()); var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = FlameMat(c); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g.transform;
+    }
+    static readonly Dictionary<Color, Material> fires = new(); static Material FlameMat(Color c) { if (fires.TryGetValue(c, out var m) && m) return m; m = new Material(shader); m.SetColor("_Tint", c); m.SetFloat("_Hot", .35f); m.SetFloat("_Power", .85f); return fires[c] = m; }
     /// Clouds over for a moment.
     public static void Dark(float seconds) { dark = seconds; if (!sky) { sky = new GameObject("Storm sky").AddComponent<Storm>(); sky.life = 1e9f; } }
     void Update()
     {
-        if (this == sky) { dark -= Time.deltaTime; if (Game.I && !Game.I.Boss && Game.I.State == GameState.Playing) Game.I.Sun.Gloom = dark > 0 ? .55f : 0; return; }
-        age += Time.deltaTime; if (age > life) { Destroy(gameObject); return; } float k = age / life; if (lamp != null) lamp.Col = lampCol * (1 - k); if (grow > 0) { float r = grow * (1 - (1 - k) * (1 - k)); transform.localScale = new(r, 1 - k, r); } else transform.localScale = Vector3.one * (Random.value < .2f ? 1.01f : 1);
+        if (this == sky) { dark -= Time.deltaTime; if (Game.I && !Game.I.Boss && !Game.I.Guard && Game.I.State == GameState.Playing) Game.I.Sun.Gloom = dark > 0 ? .55f : 0; return; }
+        age += Time.deltaTime; if (age > life) { Destroy(gameObject); return; } float k = age / life;
+        if (kind == Kind.Ring) { float r = grow * (1 - Mathf.Pow(1 - k, 3)); transform.localScale = new(r, 1, r); power = (1 - k) * (1 - k); }
+        else if (kind == Kind.Beam) power = (1 - k) * (Random.value < .3f ? .6f : 1);
+        else
+        {
+            // It reaches down, strikes, and strikes again along a slightly different path, and then it is only a glow.
+            mat.SetFloat("_Reveal", age < .05f ? age / .05f : 2); int now = age < .14f ? 0 : age < .24f ? 1 : 2; if (now != strokes && life > .4f) { strokes = now; if (now < 2) Fork(); } float since = age - (now == 0 ? .05f : now == 1 ? .14f : .24f); power = age < .05f ? .7f : (now == 0 ? 1.5f : now == 1 ? 1.2f : .55f) * Mathf.Exp(-Mathf.Max(0, since) * 13);
+        }
+        mat.SetFloat("_Power", power); lamp.Col = lampCol * Mathf.Min(1.3f, power);
     }
-    void OnDestroy() { if (lamp != null && World.I) World.I.Lamps.Remove(lamp); }
+    void OnDestroy() { if (lamp != null && World.I) World.I.Lamps.Remove(lamp); if (mat) Destroy(mat); if (mesh) Destroy(mesh); }
 }
 
 /// The streak of light a weapon leaves in the air.

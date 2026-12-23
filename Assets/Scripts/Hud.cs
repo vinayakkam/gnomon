@@ -178,10 +178,11 @@ public class Hud : MonoBehaviour
     readonly PixelText[] menu = new PixelText[11]; readonly Image[] spots = new Image[11]; PixelText keys; bool showKeys; int at;
     static string Level(float v) => v <= 0 ? "OFF" : new string('#', Mathf.RoundToInt(v * 10)).PadRight(10, '-');
     static void Louder(ref float v, float d) { v = Mathf.Clamp01(Mathf.Round((v + d) * 10) / 10); Sfx.Keep(); Sfx.Play("pickup"); }
+    static bool opened;   // started with -last, the game opens on the last scene
     /// The main menu. Keyboard, mouse and gamepad all work.
     void Menu()
     {
-        var g = Game.I; if (In.BotAny) { g.NewGame(); return; } bool saved = Game.Saved, click = In.Clicked;
+        var g = Game.I; if (In.BotAny) { g.NewGame(); return; } if (!opened && Time.unscaledTime - stateAt > 1.5f) { opened = true; if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-last") > 0) { g.TryFinale(); return; } } bool saved = Game.Saved, click = In.Clicked;
         var s = new[] { "NEW GAME", saved ? "CONTINUE YOUR REIGN" : "", "HERO    < " + Player.Heroes[Body.Hero].name[4..] + " >", "MUSIC   < " + Level(Sfx.Music) + " >", "SOUND   < " + Level(Sfx.Effects) + " >", "CONTROLS", "FORGE TO THE END", "THE LAST SCENE", "TRY THE AXE", "FIGHT THE EMPRESS", "QUIT" };
         if (showKeys) { foreach (var m in menu) m.Set(""); keys.gameObject.SetActive(true); if (In.Use || In.Attack || In.Pause) { showKeys = false; Sfx.Play("click"); } return; }
         keys.gameObject.SetActive(false); int go = (In.Down ? 1 : 0) - (In.Up ? 1 : 0); if (go != 0) { do at = (at + go + s.Length) % s.Length; while (s[at] == ""); Sfx.Play("click"); }

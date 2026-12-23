@@ -15,6 +15,11 @@ public partial class Body : MonoBehaviour
     /// Starts a blow. 0 slash, 1 backhand, 2 overhead, 3 full turn, 4 thrust. Heavy weapons and spears swap some of them.
     public void Swing(int which, float seconds) { style = which > 2 ? which : Weapon switch { 2 => which == 1 ? 3 : 2, 3 => which == 2 ? 3 : 4, 4 => which == 0 ? 2 : which == 1 ? 1 : 3, 5 => which == 2 ? 3 : which, _ => which }; swing = seconds; Strike = 1; swinging = false; drawn = 1.4f; }
     public void Discard() { foreach (var r in root.GetComponentsInChildren<Renderer>()) r.enabled = false; Destroy(root.gameObject); if (ribbon) Destroy(ribbon.gameObject); Destroy(this); }
+    /// The weapon is somewhere else just now.
+    public bool Away;
+    public Transform Joint(string n) => j.TryGetValue(n, out var t) ? t : null;
+    /// A loose copy of everything that hangs on one joint, for armour that is not being worn yet.
+    public GameObject Piece(string n) { var g = new GameObject("plate " + n); foreach (Transform t in j[n]) if (t.GetComponent<MeshRenderer>()) Instantiate(t.gameObject, g.transform, false); g.transform.localScale = j[n].lossyScale; return g; }
     /// Makes a figure bigger or smaller than its kind usually is.
     public void Grow(float k) { size *= k; Height *= k; }
 
@@ -156,7 +161,7 @@ public partial class Body : MonoBehaviour
     /// Takes the clock hand off his back to strike, and puts it away again a moment later.
     void Draw(float dt, bool hit, float at)
     {
-        if (!j.TryGetValue("blade", out var b)) return; drawn = hit ? 1.4f : drawn - dt; Armed -= dt; bool on = (drawn > 0 && move == null || Armed > 0) && dead < 0 && Rolling <= 0; b.gameObject.SetActive(on); j["back"].gameObject.SetActive(!on || Weapon != 0); for (int i = 0; i < 6; i++) j["blade" + i].gameObject.SetActive(i == Weapon);
+        if (!j.TryGetValue("blade", out var b)) return; drawn = hit ? 1.4f : drawn - dt; Armed -= dt; bool on = !Away && (drawn > 0 && move == null || Armed > 0) && dead < 0 && Rolling <= 0; b.gameObject.SetActive(on); j["back"].gameObject.SetActive(!on || Weapon != 0); for (int i = 0; i < 6; i++) j["blade" + i].gameObject.SetActive(i == Weapon);
         Rot("blade", hit ? wrist : Armed > 0 && move != null ? 60 : 34);
     }
     bool HasLamp => j.TryGetValue("lamp", out var l) && l.gameObject.activeSelf;

@@ -23,7 +23,8 @@ Shader "Gnomon/Warn"
             half4 frag(V i) : SV_Target
             {
                 float edge = step(0.5, i.uv.y), full = step(i.uv.x, _Fill), front = full * step(_Fill - 0.06, i.uv.x);
-                return half4(_Tint.rgb * (1 + edge + front), _Tint.a * max(max(edge * 0.95, front * 0.9), lerp(0.2, 0.5, full)));
+                float beat = 0.8 + 0.2 * sin(_Time.y * 9), body = lerp(0.07, 0.2 + 0.16 * i.uv.x * _Fill, full);
+                return half4(_Tint.rgb * (1 + edge * 0.9 + front * 0.8), _Tint.a * max(max(edge * beat, front * 0.6), body));
             }
             ENDHLSL
         }

@@ -4,7 +4,7 @@ using UnityEngine;
 /// A jointed 3D figure that walks, floats, flaps and strikes. Also used, flattened, as the player's shadow.
 public partial class Body : MonoBehaviour
 {
-    public Vector2 Squash = Vector2.one; public float Lift, Shake, Speed, Lean, Strike, Windup; public Vector3 Facing = Vector3.back;
+    public Vector2 Squash = Vector2.one; public float Lift, Shake, Speed, Lean, Strike, Windup; public Vector3 Facing = Vector3.back; public bool Chatty = true;
     public float Height { get; private set; } = 1.8f;
     readonly Dictionary<string, Transform> j = new(); readonly List<Material> mats = new(); readonly Dictionary<string, Material> own = new(); readonly List<GameObject> glowing = new();
     Transform root; string kind; bool shade; float phase, yaw = 180, flash; public Body Follow; public System.Action Step; Color flashCol; Color tint = new(1, 1, 1, 1); readonly List<Color> baseTint = new(); readonly List<float> baseGlow = new(); float size = 1;
@@ -25,8 +25,6 @@ public partial class Body : MonoBehaviour
         string k = tex + c + metal + glow; if (own.TryGetValue(k, out var m)) return m;
         m = shade ? Art.Shade(tex, scale) : Art.Surf(tex, c, scale, spec, gloss, metal, glow); mats.Add(m); return own[k] = m;
     }
-    GameObject Add(Transform at, Shape s, Material m) => s.Put("part", m, at, !shade && kind != "gnomon" && kind != "orb");
-    static (Vector3, float, float) R(float y, float rx, float rz, float z = 0, float x = 0) => (new Vector3(x, y, z), rx, rz);
 
     // ---------- being alive ----------
     public void Flash(float s = .12f, Color? c = null) { flash = s; flashCol = c ?? Palette.GoldLight; }
@@ -65,6 +63,7 @@ public partial class Body : MonoBehaviour
     /// Falls down, dissolves, and removes itself.
     public void Die(Vector3 dir) { if (dead >= 0) return; dead = 0; Lift = 0; var l = Quaternion.Euler(0, -yaw, 0) * dir; hitSide = l.x < 0; Hit(dir, .8f); Tint = new Color(1, 1, 1, 1); Glow = 0; }
     public bool Dying => dead >= 0;
+    public void Revive() { dead = -1; root.localPosition = Vector3.zero; foreach (var m in mats) if (!shade) m.SetFloat("_Dissolve", 0); }
 
     void LateUpdate()
     {
@@ -82,7 +81,7 @@ public partial class Body : MonoBehaviour
         root.localPosition = V(Mathf.Sin(T * 60) * Shake * .012f, Lift - sink, 0); root.localRotation = Quaternion.Euler(pitch * .5f, yaw, bank); root.localScale = V(Squash.x, Squash.y, Squash.x) * size;
         switch (kind)
         {
-            case "gnomon": case "vesper": case "pip": case "king": Walker(T, dt, v, run, lv, pitch, hx, hh, g); break;
+            case "gnomon": case "vesper": case "pip": case "king": case "smith": case "farmer": case "weaver": case "miller": case "father": Walker(T, dt, v, run, lv, pitch, hx, hh, g); break;
             case "hound": case "stag": Runner(T, dt, v, lv, hx, hh); break;
             case "wisp": Drifter(T, dt, lv, la, hx, hh); break;
             case "moth": Flyer(T, dt, v, la, hx); break;
@@ -98,7 +97,7 @@ public partial class Body : MonoBehaviour
         // Attack: coil back, whip through, carry past the target, recover.
         float twist = hit ? Key(at, (0, -20), (.1f, -42), (.32f, 46), (.55f, 38), (1, 0)) * side : 0, bow = hit ? Key(at, (0, -4), (.1f, -9), (.32f, 24), (.55f, 17), (1, 0)) : 0, arm = hit ? Key(at, (0, -60), (.1f, -150), (.3f, -34), (.48f, 18), (1, 0)) : 0, step = hit ? Key(at, (0, 0), (.28f, 1), (.6f, .9f), (1, 0)) : 0;
         twist -= Windup * 38; bow -= Windup * 13;
-        float drop = .035f + gait * Mathf.Lerp(.02f, .075f, run) + step * .07f + Windup * .07f + (dash ? .18f : 0) + Sp("land").To(0, 160, 16, dt), bounce = gait * Mathf.Cos(phase * Mathf.PI * 4 + Mathf.Lerp(2.6f, .5f, run)) * Mathf.Lerp(.018f, -.045f, run); float hipY = .93f - drop + bounce - breathe * .004f, hipX = gait * s * .025f + sway * .022f;
+        float over = Posed(dt), drop = pose[11] * over + .035f + gait * Mathf.Lerp(.02f, .075f, run) + step * .07f + Windup * .07f + (dash ? .18f : 0) + Sp("land").To(0, 160, 16, dt), bounce = gait * Mathf.Cos(phase * Mathf.PI * 4 + Mathf.Lerp(2.6f, .5f, run)) * Mathf.Lerp(.018f, -.045f, run); float hipY = .93f - drop + bounce - breathe * .004f, hipX = gait * s * .025f + sway * .022f;
         j["hips"].localPosition = V(hipX, hipY, 0); Rot("hips", 0, gait * -c * Mathf.Lerp(6, 11, run) + twist * .3f, gait * s * 3 + sway * 2);
         var dir = v > .1f ? lv / Mathf.Max(lv.magnitude, .01f) : Vector3.forward; int down = 0;
         foreach (int f in new[] { -1, 1 })
@@ -106,16 +105,17 @@ public partial class Body : MonoBehaviour
             string e = f < 0 ? "L" : "R"; var (z, y, fp) = Stride(phase + (f > 0 ? .5f : 0), duty, len, lift); if (Mathf.Repeat(phase + (f > 0 ? .5f : 0), 1) < duty) down |= f < 0 ? 1 : 2; bool front = f == (hitSide ? 1 : -1); float rest = (front ? .05f : -.05f) + step * (front ? .34f : -.3f) + Windup * (f < 0 ? .2f : -.2f), pz = Mathf.Lerp(rest, z * dir.z, gait), px = Mathf.Lerp(f * .035f, z * dir.x, gait), py = y * gait; if (dash) { pz = f < 0 ? .42f : -.52f; py = f < 0 ? .16f : .2f; fp = f < 0 ? -10 : 50; }
             Leg(e, .42f, .42f, V(px - hipX, .055f + py - (hipY - .04f), pz), 1, fp * gait + (step > .2f && !front ? step * 22 : 0));
         }
-        if ((down & ~planted) != 0 && gait > .8f && v > 1) { Step?.Invoke(); if (kind == "king") Fx.Shake = Mathf.Max(Fx.Shake, .06f); } planted = down;
+        if ((down & ~planted) != 0 && gait > .8f && v > 1) { Step?.Invoke(); if (kind == "king") { Fx.Shake = Mathf.Max(Fx.Shake, .07f); Sfx.Play("stomp", .5f); } } planted = down;
         float up = Sp("spine").To(hx * .6f + bow + gait * Mathf.Lerp(2, 9, run), 260, 24, dt), look = Mathf.Sin(T * .45f) * 13 * (1 - gait); Rot("chest", up + breathe * 1.1f, gait * c * Mathf.Lerp(8, 17, run) + twist * .75f, -gait * s * 2.5f - sway * 2.5f); Rot("head", -up * .7f + hh * .35f + breathe * .5f, look - twist * .8f - gait * c * 7, 0);
         // Arms: opposite to the legs, elbows bend more in a run and lag behind the shoulders.
-        talk = Mathf.MoveTowards(talk, g == GameState.Talking && kind != "gnomon" && kind != "king" ? 1 : 0, dt * 3); float reach = gait * Mathf.Lerp(20, 44, run), aL = Sp("aL").To(c * reach, 200, 20, dt), aR = Sp("aR").To(-c * reach, 200, 20, dt), bent = -14 - gait * Mathf.Lerp(8, 62, run), open = 7 + breathe * 1.2f;
+        talk = Mathf.MoveTowards(talk, g == GameState.Talking && kind is "vesper" or "pip" && Chatty ? 1 : 0, dt * 3); float reach = gait * Mathf.Lerp(20, 44, run), aL = Sp("aL").To(c * reach, 200, 20, dt), aR = Sp("aR").To(-c * reach, 200, 20, dt), bent = -14 - gait * Mathf.Lerp(8, 62, run), open = 7 + breathe * 1.2f;
         if (kind == "gnomon" && HasLamp) { Rot("armL", -16 + aL * .35f - bow * .5f, 0, -open - 4); Rot("foreL", -52 + aL * .2f); } else Rot("armL", aL + (dash ? 62 : 0) - talk * (34 + Mathf.Sin(T * 2.7f) * 14) - Windup * 118, talk * 20, -open - (dash ? 14 : 0) - Windup * 16 - talk * 8);
         if (!(kind == "gnomon" && HasLamp)) Rot("foreL", bent + aL * .35f - talk * (38 + Mathf.Sin(T * 3.4f + 1) * 20));
         if (crook) { Rot("armR", -32 + aR * .3f, 0, open); Rot("foreR", -58); } else { Rot("armR", aR * (hit ? .2f : 1) + arm + (dash ? 62 : 0) - Windup * 142, hit ? -twist * .5f : 0, open + (dash ? 14 : 0) + Windup * 16 + (hit ? Key(at, (0, 20), (.12f, 34), (.32f, -28), (.55f, -20), (1, 0)) : 0)); Rot("foreR", hit ? Key(at, (0, -60), (.12f, -78), (.3f, -8), (.55f, -14), (1, bent)) : bent + aR * .35f - Windup * 26); }
         // Everything loose swings after the body.
         Rot("cloak", Sp("ck").To(5 + v * 6.5f + Mathf.Sin(T * 5.5f) * v * .9f + (dash ? 34 : 0) - up * .6f, 70, 8, dt), Sp("cy").To(-twist * .5f - turn * .03f, 60, 7, dt), Sp("cz").To(gait * s * 5, 60, 7, dt)); Rot("skirt", Sp("sk").To(v * 2.2f - up * .3f, 90, 9, dt), Sp("sy").To(gait * -c * 8 - turn * .02f, 80, 8, dt), 0);
         if (j.TryGetValue("lamp", out var lamp)) lamp.rotation = Quaternion.Euler(Sp("lx").To(Mathf.Clamp(-lean.z * .9f, -34, 34) + gait * s * 6, 55, 3.2f, dt), yaw, Sp("lz").To(Mathf.Clamp(lean.x * .9f, -34, 34) + gait * c * 5, 55, 3.2f, dt)); if (j.TryGetValue("beard", out _)) Rot("beard", Sp("bd").To(-up * .5f + breathe * 2, 60, 6, dt), 0, Sp("bz").To(-look * .3f, 50, 6, dt)); if (kind == "king") Rot("halo", 0, 0, T * 14);
+        Overlay(over, breathe);
     }
     bool HasLamp => j.TryGetValue("lamp", out var l) && l.gameObject.activeSelf;
 

@@ -16,7 +16,7 @@ public partial class Game
         new() { Name = "SUN SPEAR", Info = "A weapon. Narrow, but your shadow reaches much further.", Price = new[] { 13 } },
     };
     public int Shards { get; private set; } public int Found { get; private set; }
-    class Neighbour { public string Name; public Body Body; public Vector2 At; public System.Action Speak; }
+    class Neighbour { public string Name; public Body Body; public Vector2 At; public System.Action Speak; public bool Shop; }
     readonly List<Neighbour> people = new(); Body smith; bool discount; float ring;
 
     void Settlers()
@@ -33,7 +33,7 @@ public partial class Game
     Neighbour Close() { Neighbour best = null; float d = 1.9f; var p = new Vector2(P.transform.position.x, P.transform.position.z); foreach (var n in people) { float m = (n.At - p).magnitude; if (m < d) { d = m; best = n; } } return best; }
     void Village()
     {
-        var n = Close(); Hud.I.Prompt = n == null ? "" : n.Name == "BRAM" ? "E  TALK AND TRADE" : "E  TALK"; if (In.Use && n != null && !Errand(n.Name)) n.Speak();
+        var n = Close(); Hud.I.Prompt = n == null ? "" : n.Name == "BRAM" || n.Shop ? "E  TALK AND TRADE" : "E  TALK"; if (In.Use && n != null && !Errand(n.Name)) n.Speak();
         // The hammer rings while he works, and sparks fly.
         ring -= Time.deltaTime; if (ring <= 0) { ring += 1.5f; float far = (P.transform.position - smith.transform.position).magnitude; if (far < 12) { Sfx.Play("anvil", .5f * (1 - far / 12)); Fx.Burst(smith.transform.position + new Vector3(0, 1, -.75f), 5, 2, Palette.Gold, Palette.Ember); } }
     }

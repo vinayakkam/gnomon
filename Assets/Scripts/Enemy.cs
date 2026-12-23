@@ -19,7 +19,7 @@ public class Enemy : MonoBehaviour
         g.transform.position = e.home = p;
         (e.MaxHp, e.speed, e.dmg, e.Radius, e.xp) = k switch
         {
-            Kind.Wisp => (22f, 2.3f, 9f, .38f, 7), Kind.Hound => (32f, 3.3f, 13f, .5f, 11), Kind.Moth => (18f, 2.5f, 8f, .45f, 9), Kind.Stag => (110f, 2.7f, 20f, .75f, 30), _ => (2600f, 3f, 18f, 1.15f, 0),
+            Kind.Wisp => (22f, 2.3f, 9f, .38f, 7), Kind.Hound => (32f, 3.3f, 13f, .5f, 11), Kind.Moth => (18f, 2.5f, 8f, .45f, 9), Kind.Stag => (110f, 2.7f, 20f, .75f, 30), _ => (3600f, 3f, 18f, 1.15f, 0),
         };
         e.Hp = e.MaxHp; e.body = Body.Make(g, k.ToString().ToLower());
         e.anim = Random.value * 9; Game.I.Enemies.Add(e);
@@ -103,7 +103,7 @@ public class Enemy : MonoBehaviour
         Sfx.Play("kill"); Fx.Burst(transform.position + Vector3.up * .7f, 9, 4, Palette.Hollow, Palette.ShadeLight, Palette.HollowDark);
         if (Site == 9 || Random.value < (Kind == Kind.Stag ? 1 : .3f)) Pickup.Drop("heart", transform.position, 0);
         for (int i = 0; i < (Kind == Kind.Stag ? 5 : Kind == Kind.Hound ? 2 : 1); i++) if (Site != 9) { var r = Random.insideUnitCircle * .5f; Pickup.Drop("shard", transform.position + new Vector3(r.x, 0, r.y), 0); }
-        body.Shake = 0; body.Die(knock); Destroy(this); Game.I.Killed(this); Game.I.P.Gain(xp);
+        body.Shake = 0; body.Die(knock); Destroy(this); Game.I.Killed(this); Game.I.P.Gain(Site == 9 ? 0 : xp);
     }
     void OnDestroy() { if (halo != null && World.I) World.I.Lamps.Remove(halo); }
 }

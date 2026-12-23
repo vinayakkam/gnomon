@@ -14,9 +14,12 @@ public partial class Body
     /// Sculpts one part and hangs it on a joint. The same part of the same kind of figure is only ever built once.
     void Vox(Transform at, float block, System.Action<Voxel> sculpt)
     {
-        string key = kind + part++; if (!sculpted.TryGetValue(key, out var made) || made.Count > 0 && !made[0].mesh) { var x = new Voxel(block, part * 31); sculpt(x); sculpted[key] = made = x.Build(); }
+        string key = kind + (kind == "gnomon" ? Hero + Regal * 10 : 0) + "/" + part++; if (!sculpted.TryGetValue(key, out var made) || made.Count > 0 && !made[0].mesh) { var x = new Voxel(block * Fine, part * 31) { Vary = .06f }; sculpt(x); sculpted[key] = made = x.Build(); }
         foreach (var (mat, mesh) in made) Shape.Put("part", mesh, mat switch { Metal => M("white", White, 1, .1f, 24, .62f), Glows => M("white", White, 1, 0, 8, 0, 2.4f), _ => M("white", White, 1, .025f, 12) }, at, !shade && kind != "gnomon" && kind != "orb");
     }
+
+    /// Every figure is built from blocks this much smaller than the sizes written below.
+    const float Fine = .7f;
 
     void Sculpt()
     {
@@ -29,8 +32,10 @@ public partial class Body
             case "father": Father(); break;
             case "farmer": case "weaver": case "miller": Villager(); break;
             case "king": King(); break;
+            case "knight": Knight(); break; case "bear": Bear(); break; case "raven": Raven(); break;
             case "wisp": Wraith(); break; case "hound": Beast(false); break; case "stag": Beast(true); break; case "moth": Moth(); break;
             case "lantern": Vox(root, .025f, v => Lantern(v, V(0, 0, 0), 1.25f)); Height = .5f; break;
+            case "lily": case "horse": case "ribbon": case "marble": case "kite": case "gear": case "thread": case "bottle": case "page": case "waylamp": Trinket(); break;
             case "hour": Hour(); break; case "heart": Vial(); break;
             case "shard": Vox(root, .03f, v => v.Box(V(0, .17f, 0), V(.13f, .06f, .05f), Palette.Brass, Metal).Box(V(.03f, .24f, 0), V(.06f, .12f, .05f), Palette.Gold, Metal).Box(V(-.06f, .12f, 0), V(.06f, .06f, .05f), Palette.GoldLight, Glows)); Height = .3f; break;
             case "orb": Vox(root, .05f, v => v.Ball(Vector3.zero, Vector3.one * .17f, Palette.GoldLight, 2, Glows).Tone(p => p.magnitude > .13f ? .7f : 1)); break;
@@ -56,7 +61,9 @@ public partial class Body
             v.Limb(V(0, -.06f, 0), V(0, .3f, .01f), W(.17f * k, .13f * k), W(o.Shoulder, .17f * k), o.Coat, 4).Limb(V(0, .27f, .01f), V(0, .45f, 0), W(o.Shoulder, .17f * k), W(.13f, .1f), o.Coat, 3).Limb(V(0, .42f, 0), V(0, .56f, .01f), W(.075f, .075f), W(.07f, .07f), o.Skin, 3);
             v.Paint(o.Shirt, p => p.z > .02f && Mathf.Abs(p.x) < .035f + Mathf.Max(0, p.y - .1f) * .16f && p.y < .44f).Paint(o.CoatDark, p => p.z < 0 && Mathf.Abs(p.x) < .02f && p.y < .4f).Paint(o.CoatDark, p => Mathf.Abs(p.x) > .17f * k && p.y < .24f && Mathf.Abs(p.z) < .05f);
             v.Tone(p => .82f + .4f * Mathf.Clamp01(p.y / .4f));
-            v.Wrap(o.Trim, p => p.y > -.05f && p.y < .025f).Box(V(0, -.012f, .13f * k + .045f), V(.1f, .1f, .04f), o.Metal, Metal);
+            v.Paint(o.CoatDark, p => p.y > .345f && p.y < .36f || p.z > 0 && p.y > .18f && p.y < .195f && Mathf.Abs(p.x) > .08f).Wrap(o.Coat * 1.12f, p => p.y > .385f && p.y < .47f && !(p.z > 0 && Mathf.Abs(p.x) < .05f));   // seams and a standing collar
+            for (int i = 0; i < 4; i++) foreach (int s in new[] { -1, 1 }) v.Wrap(o.Metal, p => p.z > .08f && Mathf.Abs(p.x - s * (.055f + i * .013f)) < .012f && Mathf.Abs(p.y - (.06f + i * .085f)) < .012f, Metal);
+            v.Wrap(o.Trim, p => p.y > -.05f && p.y < .025f).Wrap(o.Trim * .7f, p => p.y > -.018f && p.y < -.006f).Box(V(-.13f * k, -.06f, .11f * k), V(.075f, .1f, .07f), o.Trim * 1.2f).Box(V(-.13f * k, -.02f, .115f * k), V(.085f, .03f, .08f), o.Trim * .8f).Box(V(0, -.012f, .13f * k + .045f), V(.1f, .1f, .04f), o.Metal, Metal);
         });
         Vox(J("skirt", hips, V(0, .08f, 0)), B, v =>
         {
@@ -69,14 +76,14 @@ public partial class Body
             Vox(leg, B, v => v.Limb(V(0, .03f, 0), V(0, -.42f, 0), W(.095f * k, .11f * k), W(.075f, .085f), o.Trousers, 3.5f).Tone(p => .8f + .3f * Mathf.Abs(Mathf.Sin(p.y * 21))).Box(V(s * .085f * k, -.2f, 0), V(.05f, .12f, .12f), o.Trim));
             var shin = J("shin" + e, leg, V(0, -.42f, 0));
             Vox(shin, B, v => v.Limb(V(0, .05f, 0), V(0, -.42f, 0), W(.085f, .095f), W(.075f, .085f), o.Boot, 3.5f).Ball(V(0, .0f, .06f), V(.07f, .085f, .07f), o.Trim, 4).Wrap(o.Boot * 1.35f, p => p.y > -.12f && p.y < -.06f).Wrap(o.Trim, p => p.y > -.31f && p.y < -.27f).Box(V(s * .1f, -.29f, 0), V(.04f, .06f, .06f), o.Metal, Metal));
-            Vox(J("foot" + e, shin, V(0, -.42f, 0)), B, v => v.Limb(V(0, .01f, -.1f), V(0, .0f, .13f), W(.085f, .075f), W(.095f, .07f), o.Boot, 5).Limb(V(0, -.015f, .1f), V(0, -.02f, .22f), W(.095f, .055f), W(.075f, .04f), o.Boot * 1.15f, 4).Paint(o.Boot * .45f, p => p.y < -.03f));
+            Vox(J("foot" + e, shin, V(0, -.42f, 0)), B, v => v.Limb(V(0, .01f, -.1f), V(0, .0f, .13f), W(.085f, .075f), W(.095f, .07f), o.Boot, 5).Limb(V(0, -.015f, .1f), V(0, -.02f, .22f), W(.095f, .055f), W(.075f, .04f), o.Boot * 1.15f, 4).Paint(o.Boot * .45f, p => p.y < -.03f).Paint(o.Trim * 1.4f, p => p.z > .0f && p.y > .03f && Mathf.Repeat(p.z, .045f) < .013f && Mathf.Abs(p.x) < .04f));
             var arm = J("arm" + e, chest, V(s * (o.Shoulder + .035f), .37f, 0));
             Vox(arm, B, v => { v.Limb(V(0, .05f, 0), V(0, -.29f, 0), W(.085f * k, .095f * k), W(.07f * k, .078f * k), o.Coat, 3.2f).Ball(V(0, .015f, 0), V(.1f * k, .095f, .11f * k), o.Coat, 3).Tone(p => .85f + .25f * Mathf.Abs(Mathf.Sin(p.y * 24 + p.x * 9))); if (o.Pads) v.Ball(V(s * .015f, .05f, 0), V(.13f, .085f, .14f), o.Trim, 3.2f).Cut(p => p.y < -.0f && Mathf.Abs(p.x) > .1f * k).Wrap(o.Metal, p => p.y > -.0f && p.y < .028f, Metal); });
             var fore = J("fore" + e, arm, V(0, -.29f, 0));
             Vox(fore, B, v =>
             {
                 v.Limb(V(0, .04f, 0), V(0, -.1f, 0), W(.075f * k, .08f * k), W(.095f * k, .1f * k), o.Bracers ? o.Coat : o.Skin, 3.2f).Limb(V(0, -.1f, 0), V(0, -.24f, 0), W(.095f * k, .1f * k), W(.065f, .072f), o.Bracers ? o.Trim : o.Skin, 3.2f); if (o.Bracers) v.Wrap(o.Trim * 1.3f, p => p.y > -.13f && p.y < -.1f).Wrap(o.Trim * .7f, p => p.y > -.22f && p.y < -.19f);
-                Color hand = o.Gloves ? o.Trim * .8f : o.Skin; v.Box(V(0, -.29f, .005f), V(.09f, .11f, .12f), hand).Box(V(0, -.36f, .015f), V(.09f, .06f, .12f), hand * .85f).Box(V(-s * .05f, -.29f, .06f), V(.03f, .09f, .06f), hand);
+                Color hand = o.Gloves ? o.Trim * .8f : o.Skin; v.Box(V(0, -.29f, .005f), V(.09f, .11f, .12f), hand).Box(V(0, -.36f, .015f), V(.09f, .06f, .12f), hand * .85f).Box(V(-s * .05f, -.29f, .06f), V(.03f, .09f, .06f), hand).Paint(hand * .62f, p => p.y < -.31f && Mathf.Repeat(p.z + .055f, .032f) < .011f);
             });
         }
     }
@@ -89,10 +96,12 @@ public partial class Body
         v.Paint(skin * .78f, p => p.z > .05f && p.y < .1f && p.y > .05f && Mathf.Abs(p.x) > .06f).Paint(skin * .55f, p => p.z > .06f && p.y > .044f && p.y < .066f && Mathf.Abs(p.x) < .045f);  // cheeks, mouth
         foreach (int s in new[] { -1, 1 })
         {
-            v.Fill(V(-.12f, .12f, .09f), V(.12f, .17f, .16f), C(0xEDE6DA), p => p.x * s > .03f && p.x * s < .09f && p.y > .132f && p.y < .176f && p.z > .1f && p.z < .132f).Fill(V(-.12f, .12f, .09f), V(.12f, .17f, .16f), C(0x15202A), p => p.x * s > .03f && p.x * s < .066f && p.y > .132f && p.y < .176f && p.z > .1f && p.z < .132f);
+            v.Fill(V(-.12f, .12f, .09f), V(.12f, .17f, .16f), C(0xEDE6DA), p => p.x * s > .03f && p.x * s < .09f && p.y > .132f && p.y < .176f && p.z > .1f && p.z < .132f).Fill(V(-.12f, .12f, .09f), V(.12f, .17f, .16f), C(0x15202A), p => p.x * s > .042f && p.x * s < .076f && p.y > .132f && p.y < .176f && p.z > .1f && p.z < .132f);
             v.Fill(V(-.13f, .15f, .1f), V(.13f, .23f, .17f), hair * .8f, p => { float x = p.x * s, y = p.y - (stern ? .172f + x * .22f : .192f); return x > .018f && x < .105f && y > 0 && y < .036f && p.z > .1f && p.z < .154f; });   // brows
-            v.Box(V(s * .125f, .13f, 0), V(.03f, .07f, .05f), skin * .9f);
+            v.Paint(C(0x4F7F86), p => p.z > .118f && Mathf.Abs(p.x * s - .059f) < .009f && Mathf.Abs(p.y - .152f) < .012f).Paint(C(0xFFFFFF), p => p.z > .118f && Mathf.Abs(p.x * s - .067f) < .006f && Mathf.Abs(p.y - .163f) < .006f).Paint(skin * .7f, p => p.z > .1f && p.y > .118f && p.y < .131f && p.x * s > .03f && p.x * s < .09f);
+            v.Box(V(s * .125f, .13f, 0), V(.03f, .07f, .05f), skin * .9f).Paint(skin * .68f, p => p.x * s > .122f && Mathf.Abs(p.y - .13f) < .014f && Mathf.Abs(p.z) < .012f);
         }
+        v.Paint(new Color(skin.r * .82f, skin.g * .56f, skin.b * .52f), p => p.z > .07f && p.y > .03f && p.y < .044f && Mathf.Abs(p.x) < .034f).Paint(skin * .84f, p => p.y < .016f).Paint(new Color(skin.r * 1.02f, skin.g * .84f, skin.b * .8f), p => p.z > .08f && p.y > .1f && p.y < .12f && Mathf.Abs(p.x) > .045f && Mathf.Abs(p.x) < .09f);
         return v;
     }
     /// Hair as a cap of blocks, longer at the back and sides.
@@ -101,32 +110,6 @@ public partial class Body
         bool skull = Mathf.Pow(Mathf.Abs(p.x) / .14f, 3.5f) + Mathf.Pow(Mathf.Abs(p.z + .012f) / .152f, 3.5f) + Mathf.Pow(Mathf.Max(0, p.y - .15f) / .17f, 3) <= 1; if (!skull) return false;
         return p.y > .245f || p.z < -.02f && p.y > back || Mathf.Abs(p.x) > .105f && p.z < .06f && p.y > side;
     });
-
-    void Gnomon()
-    {
-        Color coat = C(0x2C6A70), dark = C(0x1A4350), leather = C(0x7A4B2C), brass = C(0xE6A02E);
-        Person(new Look { Coat = coat, CoatDark = dark, Trim = leather, Shirt = C(0xC9B58C), Trousers = C(0x39322F), Boot = C(0x4A2F20), Skin = Palette.Face, Hair = Palette.Hair, Metal = brass, Pads = true, Gloves = true, Shoulder = .27f });
-        var chest = j["chest"]; var head = J("head", chest, V(0, .5f, .015f));
-        Vox(chest, .03f, v => v.Limb(V(0, .36f, 0), V(0, .5f, .0f), W(.2f, .17f), W(.13f, .13f), C(0xB5532E), 3, .05f).Box(V(-.09f, .32f, .17f), V(.1f, .16f, .05f), C(0xB5532E)).Tone(p => .8f + .35f * Mathf.Abs(Mathf.Sin(p.y * 40))));   // scarf
-        // Straps across the chest and back, a pouch, and the broken hand of the great dial carried on the back.
-        Vox(chest, .03f, v => v.Fill(V(-.27f, -.05f, -.2f), V(.27f, .45f, .22f), leather, p => { float d = Mathf.Abs(p.x + (p.y - .18f) * .85f); float depth = .13f + Mathf.Clamp01(p.y / .3f) * .04f; return d < .042f && (p.z > depth && p.z < depth + .034f || p.z < -depth && p.z > -depth - .034f); }).Box(V(0, .18f, .19f), V(.09f, .09f, .03f), brass, Metal).Box(V(.2f, -.07f, -.02f), V(.09f, .15f, .15f), leather * 1.15f).Box(V(.24f, -.05f, -.02f), V(.03f, .04f, .06f), brass, Metal));
-        Vox(J("back", chest, V(0, 0, 0)), .03f, v => v.Fill(V(-.6f, -.62f, -.36f), V(.6f, .8f, -.2f), brass, p =>
-        {
-            // Turned a quarter so it lies from the right shoulder to the left hip: ring, shaft, spade head.
-            float a = p.x * .8f - (p.y - .12f) * .6f, b = p.x * .6f + (p.y - .12f) * .8f; if (p.z < -.33f || p.z > -.24f) return false; float r = new Vector2(a, b + .38f).magnitude;
-            return Mathf.Abs(a) < .042f && b > -.27f && b < .32f || r < .15f && r > .07f || b >= .3f && b < .74f && Mathf.Abs(a) < (b < .42f ? .042f + (b - .3f) * 1.1f : (.74f - b) * .54f) && !(Mathf.Abs(a) < .035f && b > .42f && b < .52f);
-        }, Metal).Tone(p => .7f + .4f * Mathf.Abs(Mathf.Sin(p.y * 13 + p.x * 9))).Box(V(.0f, .12f, -.24f), V(.12f, .12f, .15f), leather));
-        // The same clock hand, drawn: it is in the fist only while he fights.
-        var blade = J("blade", j["foreR"], V(0, -.31f, .02f)); Vox(blade, .028f, v => v.Box(V(0, 0, -.02f), V(.055f, .055f, .3f), leather).Fill(V(-.03f, -.24f, .1f), V(.03f, .24f, 1.2f), brass, p =>
-        {
-            float y = Mathf.Abs(p.y), z = p.z, w = z < .72f ? .042f : z < .84f ? .042f + (z - .72f) * 1.1f : (1.18f - z) * .52f; float r = new Vector2(p.y, z - .24f).magnitude; return r < .125f && r > .055f || z > .3f && y < w && !(y < .035f && z > .84f && z < .94f);
-        }, Metal).Paint(Palette.ShadeLight, p => p.z > .72f && Mathf.Abs(p.y) > (p.z < .84f ? .02f + (p.z - .72f) * 1.1f : (1.18f - p.z) * .52f - .024f), Glows)); blade.gameObject.SetActive(false);
-        Vox(head, .022f, v => HairCap(Face(v, Palette.Face, Palette.Hair), Palette.Hair, .02f, .08f));
-        var hat = J("hat", head, V(0, .22f, -.01f)); hat.localRotation = Quaternion.Euler(-6, 0, 3);
-        Vox(hat, .026f, v => { v.Limb(V(0, -.02f, 0), V(0, .025f, 0), W(.31f, .33f), W(.27f, .29f), dark, 2.3f).Cut(p => p.y < 0 && new Vector2(p.x, p.z).magnitude < .2f).Limb(V(0, .0f, 0), V(0, .13f, -.01f), W(.15f, .165f), W(.125f, .135f), coat * .8f, 2.8f).Limb(V(0, .12f, -.01f), V(.02f, .25f, -.07f), W(.115f, .12f), W(.07f, .07f), coat * .8f, 2.6f).Limb(V(.02f, .23f, -.06f), V(.05f, .29f, -.2f), W(.065f, .065f), W(.03f, .03f), coat * .75f, 2.6f).Wrap(brass, p => p.y > .03f && p.y < .078f, Metal).Box(V(.1f, .06f, .15f), V(.06f, .09f, .04f), Palette.Gold, Glows); });
-        Cape(chest, coat * .85f, dark, brass, .74f, .3f, true);
-        var l = J("lamp", j["foreL"], V(0, -.33f, .02f)); Vox(l, .025f, v => Lantern(v, V(0, -.5f, 0), 1)); Height = 2.05f;
-    }
 
     /// A cape in stepped folds with a trimmed hem, and a sun on its back if wanted.
     void Cape(Transform chest, Color c, Color dark, Color trim, float len, float wide, bool half, bool torn = false)

@@ -228,7 +228,7 @@ public partial class World : MonoBehaviour
     static readonly Vector4[] lp = new Vector4[16], lc = new Vector4[16];
     void LateUpdate()
     {
-        var c = Game.I && Game.I.P ? Game.I.P.transform.position : Vector3.zero; Lamps.Sort((a, b) => (a.Pos - c).sqrMagnitude.CompareTo((b.Pos - c).sqrMagnitude)); int n = Mathf.Min(16, Lamps.Count);
+        var c = Game.I && Game.I.P ? Game.I.P.transform.position : Vector3.zero; /* In a scene the lights that matter are the ones in front of the camera. */ if (Game.I && Game.I.Filming && Camera.main) { var v = Camera.main.transform; c = v.position + v.forward * 4; } Lamps.Sort((a, b) => (a.Pos - c).sqrMagnitude.CompareTo((b.Pos - c).sqrMagnitude)); int n = Mathf.Min(16, Lamps.Count);
         for (int i = 0; i < n; i++) { var l = Lamps[i]; float f = 1 + (Mathf.PerlinNoise(Time.time * 5, l.Pos.x * 3) - .5f) * l.Flicker * 2; lp[i] = new(l.Pos.x, l.Pos.y, l.Pos.z, Mathf.Max(.1f, l.Range * f)); lc[i] = l.Col.linear * f; }
         Shader.SetGlobalVectorArray("_LampPos", lp); Shader.SetGlobalVectorArray("_LampCol", lc); Shader.SetGlobalInt("_LampCount", n);
     }

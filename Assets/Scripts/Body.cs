@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// A jointed 3D figure that walks, floats, flaps and strikes. Also used, flattened, as the player's shadow.
-public class Body : MonoBehaviour
+public partial class Body : MonoBehaviour
 {
     public Vector2 Squash = Vector2.one; public float Lift, Shake, Speed, Lean, Strike, Windup; public Vector3 Facing = Vector3.back;
     public float Height { get; private set; } = 1.8f;
@@ -12,15 +12,7 @@ public class Body : MonoBehaviour
     public static Body Make(GameObject on, string kind, bool shade = false)
     {
         var b = on.AddComponent<Body>(); b.kind = kind; b.shade = shade; b.root = new GameObject(kind).transform; b.root.SetParent(on.transform, false); b.phase = Random.value * 6;
-        switch (kind)
-        {
-            case "gnomon": b.Human(Palette.Coat, Palette.Leather, true, false, Palette.CloakDark); break;
-            case "vesper": b.Human(Palette.Rust, Palette.Linen, false, true, Palette.Rust); break;
-            case "pip": b.Human(Palette.Moss, Palette.Linen, false, false, null); b.size = .66f; break;
-            case "king": b.Human(Palette.Linen, Palette.Brass, false, false, Palette.Linen, true); b.size = 1.75f; break;
-            case "wisp": b.Wraith(); break; case "hound": b.Beast(false); break; case "stag": b.Beast(true); break; case "moth": b.Moth(); break;
-            case "lantern": b.Lantern(b.root, 1.25f); b.Height = .5f; break; case "hour": b.Hour(); break; case "heart": b.Vial(); break; case "orb": b.Add(b.root, new Shape().Blob(Vector3.zero, Vector3.one * .16f, 10), b.M("white", Palette.Gold, 1, 0, 8, 0, 3)); break;
-        }
+        b.Sculpt();
         b.Height *= b.size; foreach (var m in b.mats) { b.baseTint.Add(m.GetColor("_Tint")); b.baseGlow.Add(shade ? 0 : m.GetFloat("_Glow")); }
         return b;
     }
@@ -35,124 +27,6 @@ public class Body : MonoBehaviour
     }
     GameObject Add(Transform at, Shape s, Material m) => s.Put("part", m, at, !shade && kind != "gnomon" && kind != "orb");
     static (Vector3, float, float) R(float y, float rx, float rz, float z = 0, float x = 0) => (new Vector3(x, y, z), rx, rz);
-
-    // ---------- figures ----------
-    void Human(Color coat, Color trim, bool hat, bool beard, Color? cloak, bool king = false)
-    {
-        Material cl = M("cloth", coat, 1.6f), tr = king ? M("metal", Palette.Brass, 1.2f, .6f, 40, .9f) : M("leather", trim, 3, .08f, 24), sk = M("skin", Palette.Face, 3, .05f, 20), dark = M("leather", Palette.LeatherDark, 3, .08f, 24), hair = M("fur", beard ? Palette.Grey : Palette.Hair, 3);
-        var hips = J("hips", root, V(0, .93f, 0)); var chest = J("chest", hips, V(0, .1f, 0));
-        Add(hips, new Shape().Tube(14, R(-.1f, .15f, .11f), R(.02f, .17f, .125f), R(.14f, .155f, .11f)), cl);
-        Add(chest, new Shape().Tube(16, R(0, .15f, .108f), R(.14f, .165f, .12f, .008f), R(.28f, .2f, .135f, .012f), R(.38f, .205f, .12f), R(.44f, .15f, .09f), R(.48f, .07f, .065f), R(.56f, .055f, .058f, .012f)), cl);
-        Add(chest, new Shape().Tube(16, R(-.03f, .165f, .122f), R(.03f, .165f, .122f)).Mid(V(0, 0, .125f), V(.07f, .06f, .02f)), tr);
-        // Coat skirt, split at the front.
-        float hem = beard || king ? -.86f : -.42f, wide = beard || king ? .33f : .28f; Add(J("skirt", hips, V(0, .08f, 0)), new Shape().Tube(18, -76, 256, R(0, .165f, .122f), R(-.15f, .2f, .155f), R(hem * .6f, (wide + .2f) / 2, .2f), R(hem, wide, wide * .86f)), cl);
-        if (!king) Add(chest, new Shape().Tube(8, (V(-.16f, .4f, .1f), .025f, .012f), (V(0, .2f, .15f), .025f, .012f), (V(.15f, .02f, .11f), .025f, .012f)).Mid(V(.17f, -.06f, .06f), V(.1f, .12f, .09f)), dark);
-        // Head.
-        var head = J("head", chest, V(0, .54f, .015f));
-        Add(head, new Shape().Tube(14, R(.0f, .045f, .05f, .02f), R(.03f, .062f, .075f, .025f), R(.075f, .078f, .094f, .015f), R(.135f, .087f, .104f, .004f), R(.2f, .083f, .1f, -.003f), R(.245f, .055f, .068f, -.008f), R(.262f, .01f, .012f, -.01f))
-            .Tube(6, (V(0, .165f, .1f), .01f, .008f), (V(0, .125f, .124f), .017f, .014f), (V(0, .108f, .1f), .014f, .01f)).Blob(V(-.09f, .13f, 0), V(.014f, .03f, .02f), 6).Blob(V(.09f, .13f, 0), V(.014f, .03f, .02f), 6), king ? tr : sk);
-        var eye = king ? M("white", Palette.GoldLight, 1, 0, 8, 0, 4) : M("white", Palette.Void, 1, .4f, 40); Add(head, new Shape().Blob(V(-.036f, .15f, .094f), V(.016f, king ? .008f : .011f, .012f), 6).Blob(V(.036f, .15f, .094f), V(.016f, king ? .008f : .011f, .012f), 6), eye);
-        if (!king)
-        {
-            Add(head, new Shape().Mid(V(-.037f, .172f, .1f), V(.04f, .009f, .012f)).Mid(V(.037f, .172f, .1f), V(.04f, .009f, .012f)).Tube(14, 150, 390, R(.09f, .092f, .1f, -.012f), R(.17f, .1f, .115f, -.01f), R(.235f, .085f, .1f, -.012f), R(.28f, .02f, .025f, -.015f)), hair);
-            Add(head, new Shape().Tube(14, 0, 360, R(.2f, .096f, .112f, -.012f), R(.25f, .08f, .092f, -.014f), R(.283f, .02f, .02f, -.015f)), hair);
-        }
-        if (beard) Add(J("beard", head, V(0, .07f, .06f)), new Shape().Tube(10, R(.04f, .07f, .045f, .01f), R(-.02f, .075f, .055f, .02f), R(-.12f, .06f, .045f, .03f), R(-.24f, .035f, .025f, .02f), R(-.32f, .008f, .008f, .01f)), hair);
-        if (hat)
-        {
-            var felt = M("cloth", new Color(.13f, .2f, .23f), 2); var h = J("hat", head, V(0, .19f, -.01f)); h.localRotation = Quaternion.Euler(-7, 0, 3);
-            Add(h, new Shape().Tube(20, R(-.045f, .31f, .33f), R(-.012f, .2f, .21f), R(.012f, .11f, .125f), R(.1f, .096f, .108f), R(.2f, .066f, .072f, -.02f), R(.3f, .04f, .042f, -.06f), R(.36f, .02f, .02f, -.115f), R(.37f, .004f, .004f, -.17f)), felt); Add(h, new Shape().Tube(20, R(.012f, .116f, .131f), R(.05f, .11f, .124f)), M("metal", Palette.Brass, 1.5f, .5f, 36, .9f));
-        }
-        if (king)
-        {
-            var gold = M("metal", Palette.Gold, 1, .7f, 40, .7f, .9f); var halo = J("halo", head, V(0, .15f, -.13f)); var s = new Shape();
-            for (int i = 0; i < 24; i++) { float a = i * 15 * Mathf.Deg2Rad, b = a + 15 * Mathf.Deg2Rad; Vector3 A = V(Mathf.Cos(a), Mathf.Sin(a), 0), B = V(Mathf.Cos(b), Mathf.Sin(b), 0), C = (A + B).normalized; s.Hex(A * .25f, B * .25f, B * .3f, A * .3f, A * .25f + V(0, 0, .02f), B * .25f + V(0, 0, .02f), B * .3f + V(0, 0, .02f), A * .3f + V(0, 0, .02f)); if (i % 2 == 0) s.Tube(4, (C * .3f, .025f, .01f), (C * (i % 6 == 0 ? .56f : .43f), .003f, .003f)); }
-            Add(halo, s, gold); for (int i = 0; i < 7; i++) { float a = (i - 3) * .42f; Add(head, new Shape().Tube(5, (V(Mathf.Sin(a) * .09f, .2f, Mathf.Cos(a) * .1f), .018f, .012f), (V(Mathf.Sin(a) * .12f, i % 2 == 1 ? .38f : .31f, Mathf.Cos(a) * .13f), .002f, .002f)), gold); }
-            Add(chest, new Shape().Tube(16, R(.06f, .17f, .13f, .01f), R(.2f, .19f, .145f, .015f), R(.3f, .215f, .15f, .015f), R(.39f, .2f, .125f), R(.45f, .1f, .09f)).Blob(V(-.25f, .4f, 0), V(.1f, .075f, .1f)).Blob(V(.25f, .4f, 0), V(.1f, .075f, .1f)), tr);
-        }
-        foreach (int s in new[] { -1, 1 })
-        {
-            string e = s < 0 ? "L" : "R"; var leg = J("leg" + e, hips, V(s * .085f, -.04f, 0)); Add(leg, new Shape().Tube(10, R(.02f, .082f, .09f), R(-.2f, .07f, .075f), R(-.4f, .052f, .056f)), M("cloth", Palette.LeatherDark * 1.4f, 2));
-            var shin = J("shin" + e, leg, V(0, -.42f, 0)); Add(shin, new Shape().Tube(10, R(.03f, .056f, .06f), R(-.12f, .06f, .066f, -.008f), R(-.34f, .043f, .048f), R(-.42f, .045f, .055f)), king ? tr : dark); Add(J("foot" + e, shin, V(0, -.42f, 0)), new Shape().Tube(8, (V(0, -.01f, -.055f), .045f, .035f), (V(0, -.005f, .05f), .05f, .042f), (V(0, -.02f, .15f), .043f, .025f), (V(0, -.03f, .185f), .015f, .008f)), king ? tr : dark);
-            var arm = J("arm" + e, chest, V(s * .215f, .385f, 0)); Add(arm, new Shape().Blob(V(0, 0, 0), V(.07f, .07f, .07f), 10).Tube(10, R(.02f, .062f, .064f), R(-.13f, .054f, .056f), R(-.29f, .045f, .046f)), cl);
-            var fore = J("fore" + e, arm, V(0, -.29f, 0)); Add(fore, new Shape().Tube(10, R(.02f, .047f, .048f), R(-.1f, .052f, .052f), R(-.23f, .046f, .05f)), cl); Add(fore, new Shape().Tube(10, R(-.17f, .053f, .055f), R(-.24f, .05f, .054f)), tr);
-            Add(fore, new Shape().Tube(8, R(-.22f, .03f, .034f), R(-.28f, .024f, .042f, .005f), R(-.35f, .017f, .035f, .012f), R(-.375f, .006f, .012f, .015f)).Tube(5, (V(0, -.26f, .035f), .012f, .012f), (V(-s * .01f, -.31f, .062f), .009f, .009f)), king ? tr : sk);
-        }
-        if (cloak is { } cc) { var k = J("cloak", chest, V(0, .44f, -.05f)); float len = king ? 1.38f : beard ? .5f : 1.02f; var m = M("cloth", cc * 1.15f, 1.3f); Add(k, new Shape().Tube(16, 2, 178, R(.03f, .13f, .06f), R(-.06f, .23f, .13f), R(-len * .4f, .27f, .17f, -.02f), R(-len * .75f, .32f, .22f, -.05f), R(-len, .37f, .25f, -.08f)).Tube(16, 0, 360, R(.0f, .16f, .13f, .05f), R(.05f, .12f, .11f, .05f), R(.09f, .085f, .085f, .05f)), m); }
-        if (kind == "gnomon") { var l = J("lamp", j["foreL"], V(0, -.36f, .02f)); Lantern(l, .8f, -.42f); }
-        if (beard) Add(j["foreR"], new Shape().Tube(8, (V(0, -.34f, -.62f), .02f, .02f), (V(0, -.3f, .1f), .024f, .024f), (V(.01f, -.32f, .8f), .02f, .02f)).Blob(V(.01f, -.32f, .84f), Vector3.one * .055f, 8), M("bark", Palette.Leather, 2));
-        Height = hat ? 2.05f : 1.75f;
-    }
-
-    void Lantern(Transform at, float k, float y = 0)
-    {
-        var iron = M("metal", new Color(.32f, .28f, .26f), 2, .3f, 24, .6f); var s = new Shape(); Vector3 S(float x, float h, float z) => V(x, h, z) * k + V(0, y, 0);
-        s.Tube(8, (S(0, 0, 0), .1f * k, .1f * k), (S(0, .035f, 0), .1f * k, .1f * k)).Tube(8, (S(0, .25f, 0), .1f * k, .1f * k), (S(0, .29f, 0), .075f * k, .075f * k), (S(0, .35f, 0), .03f * k, .03f * k), (S(0, .37f, 0), .03f * k, .03f * k));
-        for (int i = 0; i < 4; i++) { float a = i * 90 * Mathf.Deg2Rad + .785f; s.Tube(4, (S(Mathf.Cos(a) * .085f, .03f, Mathf.Sin(a) * .085f), .009f * k, .009f * k), (S(Mathf.Cos(a) * .085f, .26f, Mathf.Sin(a) * .085f), .009f * k, .009f * k)); }
-        for (int i = 0; i < 8; i++) { float a = i / 8f * Mathf.PI, b = (i + 1) / 8f * Mathf.PI; s.Tube(4, (S(Mathf.Cos(a) * .06f, .37f + Mathf.Sin(a) * .07f, 0), .007f * k, .007f * k), (S(Mathf.Cos(b) * .06f, .37f + Mathf.Sin(b) * .07f, 0), .007f * k, .007f * k)); }
-        Add(at, s, iron); Add(at, new Shape().Tube(8, (S(0, .04f, 0), .068f * k, .068f * k), (S(0, .245f, 0), .068f * k, .068f * k)), M("white", Palette.Glass, 1, .1f, 30, 0, 2.2f));
-    }
-
-    void Wraith()
-    {
-        Material rag = M("rag", Palette.Pale, 1), vd = M("white", Palette.Void), eye = M("white", new Color(.8f, .95f, 1), 1, 0, 8, 0, 3.5f), bone = M("skin", Palette.Bone, 3, .1f, 20); if (!shade) { rag.SetFloat("_Trans", .4f); rag.SetFloat("_Wind", .16f); }
-        // Torn robe: two ragged layers over a dark hollow, spread so the holes sit at the hem.
-        var b = J("chest", root, V(0, .95f, 0)); Add(b, new Shape { Whole = true }.Tube(20, R(-.93f, .43f, .4f, -.22f), R(-.72f, .35f, .33f, -.14f), R(-.45f, .25f, .22f, -.06f), R(-.18f, .18f, .14f), R(.08f, .2f, .14f), R(.28f, .235f, .13f), R(.37f, .19f, .115f, .01f), R(.43f, .1f, .09f, .03f)), rag);
-        Add(b, new Shape { Whole = true }.Tube(18, R(-.62f, .38f, .34f, -.13f), R(-.4f, .29f, .26f, -.07f), R(-.1f, .215f, .175f), R(.1f, .225f, .16f), R(.3f, .25f, .145f), R(.4f, .17f, .11f, .015f)), rag); Add(b, new Shape().Tube(12, R(-.5f, .13f, .11f, -.07f), R(-.1f, .13f, .09f), R(.3f, .17f, .09f), R(.42f, .07f, .06f)), vd);
-        for (int i = 0; i < 7; i++) { float a = i * .9f; Add(b, new Shape { Whole = true }.Tube(5, (V(Mathf.Cos(a) * .22f, -1.05f - i % 3 * .05f, -.28f + Mathf.Sin(a) * .16f), .035f, .012f), (V(Mathf.Cos(a) * .2f, -.7f, -.12f + Mathf.Sin(a) * .16f), .06f, .02f), (V(Mathf.Cos(a) * .15f, -.35f, Mathf.Sin(a) * .1f), .05f, .02f)), rag); }
-        var h = J("head", b, V(0, .42f, .05f)); Add(h, new Shape().Tube(18, 128, 412, R(-.08f, .15f, .14f, -.01f), R(.02f, .145f, .16f, .02f), R(.12f, .15f, .185f, .03f), R(.21f, .13f, .165f, .015f), R(.285f, .075f, .1f, -.03f), R(.32f, .03f, .035f, -.1f), R(.31f, .008f, .008f, -.17f)), M("cloth", Palette.Pale * .9f, 1.4f)); Add(h, new Shape().Blob(V(0, .1f, -.01f), V(.125f, .15f, .12f)), vd);
-        Add(h, new Shape().Tube(10, R(.02f, .035f, .04f, .06f), R(.06f, .05f, .055f, .06f), R(.12f, .064f, .06f, .055f), R(.19f, .06f, .055f, .045f)), M("skin", Palette.Bone * .55f, 3)); Add(h, new Shape().Blob(V(-.026f, .125f, .11f), V(.017f, .012f, .012f), 6).Blob(V(.026f, .125f, .11f), V(.017f, .012f, .012f), 6), eye);
-        foreach (int s in new[] { -1, 1 })
-        {
-            string e = s < 0 ? "L" : "R"; var arm = J("arm" + e, b, V(s * .23f, .32f, .02f)); Add(arm, new Shape { Whole = true }.Tube(12, R(-.46f, .14f, .16f, -.06f), R(-.3f, .1f, .11f, -.03f), R(-.12f, .075f, .08f), R(.05f, .06f, .065f)), rag); Add(arm, new Shape().Tube(6, R(-.1f, .022f, .022f), R(-.36f, .02f, .02f), R(-.52f, .026f, .03f)), bone);
-            for (int f = -1; f <= 2; f++) Add(arm, new Shape().Tube(5, (V(f * .014f, -.51f, f * .01f), .009f, .009f), (V(f * .028f, -.6f, .02f), .009f, .009f), (V(f * .03f, -.68f, .065f), .002f, .002f)), bone);
-        }
-        Height = 1.75f;
-    }
-
-    void Beast(bool stag)
-    {
-        Material hide = stag ? M("fur", Palette.Leather, 2) : M("hide", Palette.Pale, 1.4f, .12f, 22), claw = M("leather", Palette.LeatherDark, 3, .1f), eye = M("white", new Color(.8f, .95f, 1), 1, 0, 8, 0, 3.5f); float y = stag ? 1.05f : .72f;
-        var b = J("chest", root, V(0, y, 0)); Add(b, new Shape().Tube(14, (V(0, .02f, -.52f), .05f, .06f), (V(0, .03f, -.42f), .13f, .14f), (V(0, .01f, -.2f), .115f, .125f), (V(0, -.02f, .05f), .15f, .19f), (V(0, 0, .27f), .165f, .215f), (V(0, .06f, .42f), .12f, .16f), (V(0, .13f, .5f), .08f, .1f)), hide);
-        if (!stag) for (int i = 0; i < 9; i++) Add(b, new Shape().Tube(5, (V(0, .14f + Mathf.Sin(i * .4f) * .06f, -.36f + i * .09f), .02f, .02f), (V(0, .23f + Mathf.Sin(i * .4f) * .07f, -.42f + i * .09f), .003f, .003f)), claw);
-        var nk = J("neck", b, V(0, .08f, .42f)); float up = stag ? .42f : .12f; Add(nk, new Shape().Tube(12, (V(0, -.03f, -.06f), .105f, .14f), (V(0, up * .5f, .1f), .075f, .095f), (V(0, up, .2f), .06f, .075f)), hide);
-        var h = J("head", nk, V(0, up + .02f, .2f)); Add(h, new Shape().Tube(12, (V(0, .02f, -.08f), .04f, .05f), (V(0, .035f, .0f), .085f, .085f), (V(0, .02f, .1f), .07f, .07f), (V(0, -.005f, .2f), .042f, .045f), (V(0, -.015f, .31f), .034f, .034f), (V(0, -.02f, .35f), .01f, .012f)), hide);
-        Add(J("jaw", h, V(0, -.03f, .06f)), new Shape().Tube(8, (V(0, 0, 0), .045f, .025f), (V(0, -.02f, .14f), .028f, .018f), (V(0, -.018f, .24f), .012f, .01f)), hide); Add(h, new Shape().Blob(V(-.058f, .05f, .09f), Vector3.one * .015f, 6).Blob(V(.058f, .05f, .09f), Vector3.one * .015f, 6), eye);
-        foreach (int s in new[] { -1, 1 })
-        {
-            Add(h, new Shape().Tube(6, (V(s * .05f, .08f, -.02f), .028f, .014f), (V(s * .075f, .16f, -.05f), .022f, .01f), (V(s * .085f, .23f, -.09f), .002f, .002f)), hide);
-            if (stag) { var a = new Shape(); a.Tube(6, (V(s * .04f, .09f, 0), .02f, .02f), (V(s * .16f, .28f, -.1f), .017f, .017f), (V(s * .3f, .48f, -.08f), .013f, .013f), (V(s * .3f, .74f, .02f), .003f, .003f)); for (int i = 0; i < 4; i++) a.Tube(5, (V(s * (.1f + i * .065f), .18f + i * .1f, -.06f), .012f, .012f), (V(s * (.09f + i * .1f), .36f + i * .11f, .1f), .002f, .002f)); Add(h, a, claw); }
-            foreach (int f in new[] { -1, 1 })
-            {
-                string e = (f > 0 ? "f" : "b") + (s < 0 ? "L" : "R"); var leg = J("leg" + e, b, V(s * .11f, -.04f, f > 0 ? .27f : -.38f)); float a = y * .5f, c = y - .04f - a; Add(leg, new Shape().Tube(10, (V(0, .06f, 0), .06f, .095f), (V(0, -a * .5f, f * -.02f), .045f, .065f), (V(0, -a, f * -.05f), .03f, .035f)), hide);
-                var sh = J("shin" + e, leg, V(0, -a, f * -.05f)); Add(sh, new Shape().Tube(8, (V(0, .02f, 0), .03f, .036f), (V(0, -c * .6f, f < 0 ? -.05f : .02f), .02f, .024f), (V(0, -c + .04f, .0f), .023f, .026f)), hide); Add(sh, new Shape().Tube(6, (V(0, -c + .05f, -.02f), .028f, .03f), (V(0, -c + .02f, .07f), .034f, .018f), (V(0, -c + .01f, .12f), .006f, .004f)), claw);
-            }
-        }
-        Add(J("tail", b, V(0, .04f, -.5f)), new Shape().Tube(6, (V(0, 0, 0), .035f, .035f), (V(0, -.03f, -.18f), .024f, .024f), (V(0, .02f, -.38f), .014f, .014f), (V(0, .1f, -.52f), .002f, .002f)), hide); Height = stag ? 2.25f : 1.15f;
-    }
-
-    void Moth()
-    {
-        Material fur = M("fur", Palette.Bone, 3), wing = M("wing", new Color(1, 1, 1, 1), 1), eye = M("white", Palette.Ember, 1, .5f, 40, 0, 1.4f); if (!shade) wing.SetFloat("_Trans", .8f);
-        var b = J("chest", root, V(0, 1.1f, 0)); Add(b, new Shape().Blob(V(0, .02f, .02f), V(.13f, .15f, .14f), 12, .08f).Tube(10, (V(0, -.02f, -.05f), .1f, .1f), (V(0, -.16f, -.16f), .1f, .1f), (V(0, -.36f, -.24f), .07f, .07f), (V(0, -.52f, -.26f), .012f, .012f)).Tube(12, R(.08f, .15f, .13f, .03f), R(.15f, .12f, .11f, .04f), R(.19f, .06f, .06f, .05f)), fur);
-        Add(b, new Shape().Blob(V(0, .2f, .1f), V(.075f, .07f, .075f), 10), fur); Add(b, new Shape().Blob(V(-.055f, .21f, .15f), V(.034f, .04f, .03f), 8).Blob(V(.055f, .21f, .15f), V(.034f, .04f, .03f), 8), eye);
-        foreach (int s in new[] { -1, 1 })
-        {
-            Add(b, new Shape().Tube(5, (V(s * .03f, .26f, .12f), .01f, .01f), (V(s * .1f, .4f, .2f), .018f, .006f), (V(s * .2f, .46f, .24f), .002f, .002f)), fur); for (int i = 0; i < 3; i++) Add(b, new Shape().Tube(5, (V(s * .07f, -.05f - i * .05f, .06f), .012f, .012f), (V(s * .16f, -.16f - i * .06f, .14f), .008f, .008f), (V(s * .12f, -.32f - i * .05f, .16f), .002f, .002f)), fur);
-            var w = J(s < 0 ? "wingL" : "wingR", b, V(s * .08f, .08f, -.02f)); Add(w, new Shape().Face(V(0, -.36f, .1f), V(s * 1.05f, -.12f, .02f), V(s * 1.05f, .78f, -.1f), V(0, .42f, 0), 0, true).Face(V(0, -.55f, .02f), V(s * .72f, -.78f, -.06f), V(s * .72f, .12f, -.1f), V(0, .2f, -.02f), 0, true), wing);
-        }
-        Height = 1.75f;
-    }
-
-    void Hour()
-    {
-        var gold = M("metal", Palette.Gold, 1.5f, .7f, 40, .7f, 1.3f); var s = new Shape(); for (int i = 0; i < 24; i++) { float a = i * 15 * Mathf.Deg2Rad, b = a + 15 * Mathf.Deg2Rad; s.Tube(6, (V(Mathf.Cos(a), Mathf.Sin(a), 0) * .3f, .03f, .03f), (V(Mathf.Cos(b), Mathf.Sin(b), 0) * .3f, .03f, .03f)); if (i % 2 == 0) s.Tube(4, (V(Mathf.Cos(a), Mathf.Sin(a), 0) * .27f, .01f, .01f), (V(Mathf.Cos(a), Mathf.Sin(a), 0) * .21f, .006f, .006f)); }
-        s.Tube(5, (V(0, 0, 0), .018f, .012f), (V(0, .23f, 0), .003f, .003f)).Tube(5, (V(0, 0, 0), .018f, .012f), (V(.14f, -.07f, 0), .003f, .003f)).Blob(Vector3.zero, Vector3.one * .035f, 8); Add(root, s, gold);
-    }
-    void Vial()
-    {
-        Add(root, new Shape().Blob(V(0, .12f, 0), V(.12f, .13f, .12f), 12), M("white", Palette.Rose, 1, .6f, 50, 0, 1.1f)); Add(root, new Shape().Tube(8, R(.22f, .045f, .045f), R(.31f, .04f, .04f), R(.33f, .055f, .055f)), M("white", new Color(.7f, .8f, .8f), 1, .6f, 50)); Add(root, new Shape().Tube(8, R(.32f, .036f, .036f), R(.39f, .042f, .042f)), M("bark", Palette.Leather, 2));
-    }
 
     // ---------- being alive ----------
     public void Flash(float s = .12f, Color? c = null) { flash = s; flashCol = c ?? Palette.GoldLight; }

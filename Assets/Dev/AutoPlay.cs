@@ -8,7 +8,7 @@ using UnityEngine;
 public class AutoPlay : MonoBehaviour
 {
     /// Which ending the test player picks: 0 sunset, 1 noon.
-    public static int Ending; static bool Everything; float swapAt; int traded = -1; float sceneShot, bossAt, mightAt; IEnumerator After(float t, string n) { yield return new WaitForSeconds(t); Shot(n); }
+    public static int Ending; static bool Everything; float swapAt; int traded = -1; int trick; float axeAt, close = 3, sceneShot, bossAt, mightAt; IEnumerator After(float t, string n) { yield return new WaitForSeconds(t); Shot(n); }
     static string dir; static int errors; int shots; float began; string last = "";
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Go()
@@ -19,7 +19,7 @@ public class AutoPlay : MonoBehaviour
     }
     void Log(string s) => File.AppendAllText(Path.Combine(dir, "log.txt"), $"{Time.realtimeSinceStartup:0.0}s {s}\n");
     void Shot(string n) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++shots:00}-{n}.png")); }
-    static void Clear() { In.BotMove = Vector2.zero; In.BotAttack = In.BotDash = In.BotLamp = In.BotUse = In.BotAny = In.BotSwap = In.BotMight = false; In.BotNum = -1; }
+    static void Clear() { In.BotMove = Vector2.zero; In.BotAttack = In.BotDash = In.BotLamp = In.BotUse = In.BotAny = In.BotSwap = In.BotMight = In.BotThrow = In.BotPlant = In.BotRoad = false; In.BotNum = -1; }
 
     /// From the title into the game, passing the opening line by line.
     static IEnumerator Begin() { In.BotAny = true; yield return null; Clear(); while (Game.I.State != GameState.Playing) { In.BotUse = !In.BotUse; yield return null; } Clear(); yield return new WaitForSecondsRealtime(.5f); }
@@ -28,7 +28,8 @@ public class AutoPlay : MonoBehaviour
     {
         yield return new WaitForSecondsRealtime(2.5f); Shot("title"); yield return new WaitForSecondsRealtime(.3f);
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-look") > 0) { yield return Tour(); Application.Quit(); yield break; }
-        Game.Rate = 3; if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-king") > 0) { yield return Begin(); Game.I.Rush(); traded = 0; } if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-reign") > 0) { yield return Begin(); Game.I.Ascend(); traded = 0; } yield return Play();
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-stills") > 0) { yield return Stills(); Application.Quit(); yield break; }
+        Game.Rate = 3; if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-king") > 0) { yield return Begin(); Game.I.Rush(); traded = 0; } if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-reign") > 0) { yield return Begin(); Game.I.Ascend(); traded = 0; } foreach (var n in new[] { "forge", "mask", "siege" }) if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-" + n) > 0) { yield return Begin(); Game.I.Stage(n); traded = 0; Map(); close = n == "forge" ? 1 : 2; } yield return Play();
         // Falling to the King is part of the game: stand up at the dial and try again, a few times.
         for (int i = 0; i < 14 && Game.I.CanRetry; i++) { Log($"FELL to {(Game.I.Boss ? "the King at " + Game.I.Boss.Hp.ToString("0") : "the Hollows" + Game.I.Ledger)}"); yield return new WaitForSecondsRealtime(3); if (i < 2) Shot("fell"); In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.5f); Log($"RETRY {Game.I.State} hp={Game.I.P.Hp:0} boss={(Game.I.Boss ? Game.I.Boss.Hp : 0):0} sun held={Game.I.Sun.Held}"); yield return Play(); }
         Log($"RUN 1 END {Game.I.State} day={Game.I.Sun.Day:0.00} level={Game.I.P.Level} kills={Game.I.Kills} hp={Game.I.P.Hp:0} fps~{Time.frameCount / Time.realtimeSinceStartup:0}");
@@ -41,6 +42,19 @@ public class AutoPlay : MonoBehaviour
     }
 
     /// Only looks around: a few fixed views for checking the art.
+    /// Pictures of the castle and the axe. No scenes are played.
+    IEnumerator Stills()
+    {
+        yield return null; var g = Game.I; g.Stage("show"); yield return new WaitForSecondsRealtime(1.5f); var me = g.P;
+        IEnumerator See(string n, Vector3 a, Vector3 b, float lens, float day) { g.Sun.Day = day; g.Sun.Snap(); g.Frame(a, b, lens); yield return new WaitForSecondsRealtime(.5f); Shot(n); yield return new WaitForSecondsRealtime(.15f); }
+        me.transform.position = new(30, 0, 88); me.TakeLamp(); yield return See("front", new(30, 6, 48), new(30, 15, 106), 52, .3f); yield return See("front-dusk", new(24, 5, 52), new(31, 14, 106), 52, .9f); yield return See("side", new(0, 30, 74), new(30, 10, 108), 52, .4f); yield return See("plaza", new(25, 4, 57), new(31, 3, 74), 56, .35f); yield return See("causeway", new(31, 2.2f, 74), new(30, 6, 96), 56, .35f); yield return See("yard", new(16, 5, 87), new(33, 4, 97), 58, .35f);
+        me.transform.position = new(30, 0, 113); g.Sit(); yield return See("hall", new(30, 2.4f, 98), new(30, 3.4f, 116), 56, .4f); yield return See("throne", new(31.6f, 1.2f, 110.6f), new(30, 2.2f, 115.4f), 52, .4f); yield return See("king", new(30.95f, 2, 113), new(30, 1.7f, 115.3f), 40, .4f);
+        me.transform.position = new(18, 0, 106); yield return See("library", new(20, 3.4f, 105.4f), new(14, 1.4f, 99), 60, .4f); me.transform.position = new(42, 0, 106); yield return See("feast", new(40.4f, 3.2f, 105.6f), new(46, 1, 101), 60, .4f); yield return See("court", new(40, 3, 116.6f), new(45, 2, 113), 60, .4f); me.transform.position = new(18, 0, 109); yield return See("armoury", new(20, 2.8f, 109.4f), new(14, 1.4f, 116), 60, .4f); yield return See("workshop", new(33, 2.2f, 120.6f), new(29, 2, 124.6f), 60, .4f);
+        me.Figure.Rest(); me.transform.position = new(30, 0, 88); me.Take(4); me.Look(Vector3.back); me.Figure.Act("hail", 1, true); me.Figure.Armed = 60; yield return See("axe-up", new(31.2f, 1, 84.4f), new(29.9f, 2.1f, 88), 46, .3f); yield return See("axe-close", new(31.2f, 3.2f, 86.3f), new(29.7f, 3.1f, 88), 36, .3f); me.Figure.Rest(); g.Frame(new(37, 4.4f, 87), new(30, .8f, 84), 60); yield return new WaitForSeconds(.4f);
+        In.BotThrow = true; yield return null; In.BotThrow = false; for (int i = 0; i < 4; i++) { yield return new WaitForSeconds(.22f); Shot("throw" + i); } yield return new WaitForSeconds(1.6f); In.BotPlant = true; yield return null; In.BotPlant = false; yield return new WaitForSeconds(.42f); Shot("plant0"); yield return new WaitForSeconds(.9f); g.Frame(me.transform.position + new Vector3(1.9f, 1.2f, -2.4f), me.transform.position + new Vector3(0, .8f, -.6f), 46); yield return new WaitForSeconds(.4f); Shot("planted"); yield return new WaitForSeconds(.3f);
+        me.transform.position = new(30, 0, 100); g.Frame(new(33, 2.4f, 96), new(30, 1.8f, 100), 52); yield return new WaitForSeconds(.3f); In.BotThrow = true; yield return null; In.BotThrow = false; for (int i = 0; i < 5; i++) { yield return new WaitForSeconds(.16f); Shot("call" + i); } yield return new WaitForSeconds(.5f); Log("AXE arm=" + me.Arm + " planted=" + me.Planted + " flying=" + me.Flying);
+        me.transform.position = new(30, 0, 88); g.Frame(new(27, 1.4f, 60), new(31, 5, 70), 60); Rainbow.Open(new(31, 0, 70), 1.6f, 1.5f); yield return new WaitForSeconds(.6f); Shot("road"); yield return new WaitForSeconds(.6f);
+    }
     IEnumerator Tour()
     {
         yield return Begin(); var g = Game.I; g.Quiet();
@@ -73,9 +87,9 @@ public class AutoPlay : MonoBehaviour
             if (g.State.ToString() != last) { last = g.State.ToString(); Log(last + " " + g.Objective); if (g.State is GameState.Talking or GameState.Leveling) { yield return new WaitForSecondsRealtime(1.2f); Shot(last.ToLower()); yield return new WaitForSecondsRealtime(.2f); } }
             if (g.State == GameState.Title) In.BotAny = true;
             else if (g.State == GameState.Talking) { In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.1f); continue; }
-            else if (g.State == GameState.Scene) { if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-skip") > 0) { In.BotPause = true; yield return null; In.BotPause = false; } if (Time.unscaledTime > sceneShot) { sceneShot = Time.unscaledTime + 3; Shot("scene"); } yield return null; continue; }
+            else if (g.State == GameState.Scene) { if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-skip") > 0) { In.BotPause = true; yield return null; In.BotPause = false; } if (Time.unscaledTime > sceneShot) { sceneShot = Time.unscaledTime + close; Shot("scene"); } yield return null; continue; }
             else if (g.State == GameState.Choosing) { yield return new WaitForSecondsRealtime(.7f); Shot("choice"); yield return new WaitForSecondsRealtime(.4f); In.BotNum = Ending; yield return null; Clear(); In.BotUse = true; yield return null; Clear(); }
-            else if (g.State == GameState.Deciding) { yield return new WaitForSecondsRealtime(.7f); Shot("ask"); yield return new WaitForSecondsRealtime(.3f); In.BotUse = true; yield return null; Clear(); yield return null; if (last != "x") { last = "x"; Log("DECIDED" + g.Ledger); } }
+            else if (g.State == GameState.Deciding) { yield return new WaitForSecondsRealtime(.7f); Shot("ask"); yield return new WaitForSecondsRealtime(.3f); if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-gentle") > 0) { In.BotDown = true; yield return null; In.BotDown = false; yield return null; } In.BotUse = true; yield return null; Clear(); yield return null; if (last != "x") { last = "x"; Log("DECIDED" + g.Ledger); } }
             else if (g.State == GameState.Leveling) { In.BotNum = 1; }
             else if (g.State == GameState.Trading) { yield return new WaitForSecondsRealtime(.6f); Shot("forge"); yield return new WaitForSecondsRealtime(.2f); for (int i = 0; i < 7; i++) { In.BotNum = 6 - i; yield return null; Clear(); yield return null; } Log($"SHOP left {g.Shards} edge {p.Edge} plate {p.Plate}"); g.Resume(); traded = g.Shards; }
             else if (g.State == GameState.Playing)
@@ -92,7 +106,7 @@ public class AutoPlay : MonoBehaviour
                     var spot = fp - p.Dir * Mathf.Clamp(p.Reach * .7f, 1.3f, 3); In.BotMove = Vector2.ClampMagnitude(new Vector2(spot.x - me.x, spot.z - me.z), 1);
                     if (Vector3.Dot(p.Dir, dirTo.normalized) < .2f) In.BotMove = new Vector2(dirTo.x, dirTo.z).normalized;
                     if (p.Touches(fp, foe.Radius)) In.BotAttack = true;
-                    if (best < 1.3f && Random.value < .06f) In.BotDash = true;
+                    if (p.Arms.Contains(4) && Time.time > axeAt) { axeAt = Time.time + 5; int n = trick++ % 6; if (p.Arm == 4 && n == 2) In.BotPlant = true; else if (p.Arm == 4 && n == 4) In.BotRoad = true; else In.BotThrow = true; StartCoroutine(After(.45f, "axe")); } if (best < 1.3f && Random.value < .06f) In.BotDash = true;
                     if (p.Might >= 1 && best < 3.4f) { In.BotMight = true; if (Time.time > mightAt) { mightAt = Time.time + 20; StartCoroutine(After(.25f, "power")); } }
                     if (g.Boss) { Dodge(g, me); if (Time.time > bossAt) { bossAt = Time.time + 3.1f; Shot("king"); } }
                     if (In.BotAttack && ++seenFights is 3 or 40 or 90 or 160) Shot("fight");
@@ -135,6 +149,12 @@ public class AutoPlay : MonoBehaviour
         for (int r = 1; r < 5; r++) for (int i = 0; i < 12; i++) { float a = i * Mathf.PI / 6; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); if (Hazard.Marked(me + d * r) || World.I.Solid(me.x + d.x * r, me.z + d.z * r)) continue; In.BotMove = new(d.x, d.z); if (seen > .4f && r > 1) In.BotDash = true; return; }
     }
     static Vector2 To(Vector3 a, Vector3 b) { var d = new Vector2(b.x - a.x, b.z - a.z); return d.magnitude < .15f ? Vector2.zero : d.normalized; }
+    /// Draws which ground can be walked on, and which of it can be reached.
+    static void Map()
+    {
+        int W = World.W, H = World.H; var seen = new bool[W, H]; var q = new System.Collections.Generic.Queue<(int, int)>(); q.Enqueue(((int)World.Dial.x, (int)World.Dial.y)); seen[(int)World.Dial.x, (int)World.Dial.y] = true; while (q.Count > 0) { var (x, z) = q.Dequeue(); foreach (var (a, b) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) { int i = x + a, k = z + b; if (i < 0 || k < 0 || i >= W || k >= H || seen[i, k] || World.I.Solid(i + .5f, k + .5f)) continue; seen[i, k] = true; q.Enqueue((i, k)); } }
+        var s = new System.Text.StringBuilder(); for (int z = H - 1; z >= 0; z--) { s.Append(z.ToString("000 ")); for (int x = 0; x < W; x++) s.Append(seen[x, z] ? '.' : World.I.Solid(x + .5f, z + .5f) ? '#' : '?'); s.Append('\n'); } System.IO.File.WriteAllText(Application.dataPath + "/../../Logs/map.txt", s.ToString());
+    }
     static float routeAt; static Vector3 way;
     /// Finds a way round everything solid and returns the next step along it.
     static Vector3 Route(Vector3 me, Vector3 goal)

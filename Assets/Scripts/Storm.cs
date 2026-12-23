@@ -5,14 +5,15 @@ using UnityEngine;
 public class Storm : MonoBehaviour
 {
     float age, life, grow; Lamp lamp; Color lampCol; static float dark; static Storm sky; readonly static Dictionary<Color, Material> mats = new();
-    static Material Glow(Color c) => mats.TryGetValue(c, out var m) && m ? m : mats[c] = Art.Surf("white", c, 1, 0, 8, 0, c.b > .95f && c.r < .7f ? 3.2f : 1.3f);
+    static Material Glow(Color c) => mats.TryGetValue(c, out var m) && m ? m : mats[c] = Art.Surf("white", c, 1, 0, 8, 0, c == Gold ? 1.9f : 1.3f);
     static Storm Make(string name, Shape s, Vector3 at, Color c, float life, float grow, Vector3? light, float range)
     {
         var g = new GameObject(name); g.transform.position = at; var o = g.AddComponent<Storm>(); o.life = life; o.grow = grow; s.Put("Light", Glow(c), g.transform, false); if (light != null) { o.lampCol = c * 3; o.lamp = new Lamp { Pos = light.Value, Col = o.lampCol, Range = range }; World.I.Lamps.Add(o.lamp); } return o;
     }
+    static readonly Color Gold = new(1, .66f, .16f);
     public static void Bolt(Vector3 from, Vector3 to, float thick)
     {
-        var c = new Color(.62f, .86f, 1); var s = new Shape(); int n = Mathf.Max(4, (int)((to - from).magnitude / 1.1f)); var side = Vector3.Cross(to - from, Vector3.up).sqrMagnitude > .1f ? Vector3.Cross(to - from, Vector3.up).normalized : Vector3.right; var other = Vector3.Cross(side, to - from).normalized; var last = Vector3.zero;
+        var c = Gold; var s = new Shape(); int n = Mathf.Max(4, (int)((to - from).magnitude / 1.1f)); var side = Vector3.Cross(to - from, Vector3.up).sqrMagnitude > .1f ? Vector3.Cross(to - from, Vector3.up).normalized : Vector3.right; var other = Vector3.Cross(side, to - from).normalized; var last = Vector3.zero;
         for (int i = 1; i <= n; i++)
         {
             float k = i / (float)n; var p = (to - from) * k + (i == n ? Vector3.zero : (side * Random.Range(-1f, 1) + other * Random.Range(-1f, 1)) * .55f * thick); Rod(s, last, p, .07f * thick);

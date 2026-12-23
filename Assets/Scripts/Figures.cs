@@ -29,7 +29,7 @@ public partial class Body
             case "vesper": Vesper(); break;
             case "pip": Pip(); break;
             case "smith": Smith(); break;
-            case "father": Father(); break;
+            case "father": Father(); break; case "dwarf": Dwarf(); break; case "empress": Empress(); break;
             case "farmer": case "weaver": case "miller": Villager(); break;
             case "king": King(); break;
             case "knight": Knight(); break; case "bear": Bear(); break; case "raven": Raven(); break;
@@ -154,6 +154,29 @@ public partial class Body
         Vox(chest, .03f, v => v.Fill(V(-.2f, -.05f, .1f), V(.2f, .36f, .3f), apron, p => Mathf.Abs(p.x) < .19f - Mathf.Max(0, p.y - .15f) * .25f && p.z > .17f + p.y * .1f && p.z < .215f + p.y * .1f).Fill(V(-.2f, -.05f, -.26f), V(.2f, .45f, -.1f), apron, p => Mathf.Abs(Mathf.Abs(p.x) - Mathf.Abs(p.y - .1f) * .55f) < .035f && p.z < -.17f - p.y * .06f && p.z > -.215f - p.y * .08f).Box(V(.05f, .08f, .22f), V(.12f, .1f, .04f), apron * .7f));
         Vox(j["hips"], .03f, v => v.Fill(V(-.2f, -.5f, .15f), V(.2f, .1f, .25f), apron, p => Mathf.Abs(p.x) < .17f && p.z > .17f && p.z < .215f).Tone(p => .75f + .3f * Mathf.Abs(Mathf.Sin(p.x * 22))));
         Vox(j["foreR"], .03f, v => v.Box(V(0, -.31f, .1f), V(.05f, .05f, .62f), C(0x6A4A30)).Box(V(0, -.31f, .42f), V(.15f, .34f, .16f), C(0x8B8D90), Metal).Box(V(0, -.14f, .42f), V(.18f, .06f, .19f), C(0xB9BCC0), Metal)); size = 1.06f; Height = 1.8f;
+    }
+
+    /// The deep folk: as wide as they are tall, and most of the rest is beard.
+    void Dwarf()
+    {
+        Color skin = C(0xC98A66), beard = new[] { C(0xC4602A), C(0xD8D2C4), C(0x5A3A26) }[dwarfs++ % 3], iron = C(0x6B7080), gold = C(0xE6A02E), hide = C(0x5A3B28), coat = C(0x3C4A5E); Person(new Look { Coat = coat, CoatDark = coat * .7f, Trim = hide, Shirt = hide, Trousers = C(0x342C2C), Boot = C(0x2A211C), Skin = skin, Hair = beard, Metal = iron, Pads = true, Gloves = true, Shoulder = .4f, Bulk = 1.62f, Hem = -.3f, Flare = .34f });
+        kind = "dwarf" + dwarfs % 3; var chest = j["chest"]; var head = J("head", chest, V(0, .48f, .04f));
+        Vox(head, .024f, v => Face(v, skin, beard, 1.3f).Limb(V(0, .13f, 0), V(0, .25f, 0), W(.2f, .22f), W(.185f, .2f), iron, 2.6f, 0, Metal).Limb(V(0, .24f, 0), V(0, .36f, -.01f), W(.185f, .2f), W(.05f, .06f), iron, 2.4f, 0, Metal).Paint(gold, p => p.y > .13f && p.y < .17f || p.y > .14f && Mathf.Abs(p.x) < .016f, Metal).Box(V(0, .1f, .2f), V(.03f, .12f, .04f), iron, Metal));
+        foreach (int s in new[] { -1, 1 }) Vox(head, .024f, v => v.Limb(V(s * .17f, .2f, 0), V(s * .3f, .26f, .01f), W(.045f, .045f), W(.035f, .035f), C(0xE8DEC4), 2.4f).Limb(V(s * .29f, .25f, .01f), V(s * .34f, .4f, .03f), W(.035f, .035f), W(.008f, .008f), C(0xE8DEC4), 2.4f));
+        Vox(J("beard", head, V(0, 0, .1f)), .024f, v => { v.Limb(V(0, .04f, .06f), V(0, -.2f, .1f), W(.17f, .08f), W(.2f, .08f), beard, 2.6f).Limb(V(0, -.18f, .1f), V(0, -.46f, .08f), W(.2f, .08f), W(.05f, .04f), beard, 2.4f).Tone(p => .72f + .5f * Mathf.Abs(Mathf.Sin(p.x * 46 + p.y * 9))); foreach (int s in new[] { -1, 1 }) v.Limb(V(s * .14f, -.02f, .1f), V(s * .16f, -.36f, .13f), W(.035f, .035f), W(.03f, .03f), beard * 1.2f, 2.4f).Box(V(s * .16f, -.34f, .13f), V(.075f, .04f, .075f), gold, Metal); });
+        Vox(chest, .03f, v => v.Fill(V(-.3f, -.1f, .1f), V(.3f, .3f, .38f), hide, p => Mathf.Abs(p.x) < .25f && p.z > .235f && p.z < .285f)); Vox(j["foreR"], .03f, v => v.Box(V(0, -.31f, .14f), V(.055f, .055f, .74f), C(0x5A3E2A)).Box(V(0, -.31f, .48f), V(.2f, .4f, .2f), iron, Metal).Box(V(0, -.09f, .48f), V(.23f, .06f, .23f), gold, Metal).Box(V(0, -.53f, .48f), V(.23f, .06f, .23f), gold, Metal)); size = .72f; Height = 1.75f;
+    }
+    static int dwarfs;
+    /// The Empress of Noon: white and gold, a robe like a furnace door, and a sunrise standing behind her head.
+    void Empress()
+    {
+        Color white = C(0xF1E6CF), gold = C(0xF0AE34), red = C(0xB5341F), skin = C(0x9A6246); Person(new Look { Coat = white, CoatDark = C(0xCDB890), Trim = gold, Shirt = gold, Trousers = white, Boot = gold, Skin = skin, Hair = C(0x1E1512), Metal = gold, Pads = true, Gloves = true, Shoulder = .28f, Bulk = 1.02f, Hem = -.3f, Flare = .3f }); var chest = j["chest"]; var hips = j["hips"]; var head = J("head", chest, V(0, .5f, .015f));
+        Vox(hips, .03f, v => v.Limb(V(0, .06f, -.02f), V(0, -.78f, -.06f), W(.2f, .17f), W(.5f, .5f), white, 2.4f, .04f, Cloth, p => !(p.z > .05f && Mathf.Abs(p.x) < .1f + (.06f - p.y) * .12f)).Tone(p => .72f + .4f * Mathf.Abs(Mathf.Sin(Mathf.Atan2(p.x, p.z) * 9))).Paint(gold, p => p.y < -.72f || Mathf.Abs(p.y + .6f) < .014f, Metal).Paint(red, p => p.y < -.62f && p.y > -.7f));
+        Vox(chest, .028f, v => v.Limb(V(0, .02f, .01f), V(0, .32f, .02f), W(.2f, .17f), W(.29f, .21f), gold, 3.4f, .05f, Metal).Paint(red, p => p.z > .05f && Mathf.Abs(p.x) < .05f - Mathf.Abs(p.y - .18f) * .3f, Metal).Ball(V(0, .24f, .22f), V(.07f, .07f, .05f), Palette.GoldLight, 2, Glows)); foreach (int s in new[] { -1, 1 }) Vox(j[s < 0 ? "armL" : "armR"], .028f, v => { for (int i = 0; i < 4; i++) v.Limb(V(s * (.02f + i * .03f), .06f, 0), V(s * (.12f + i * .07f), .2f - i * .06f, 0), W(.05f, .1f), W(.01f, .03f), gold, 2.6f, 0, Metal); });
+        Vox(head, .022f, v => Face(v, skin, C(0x1E1512), .9f, false).Fill(V(-.14f, .06f, .05f), V(.14f, .2f, .2f), gold, p => p.y > .085f && p.y < .165f + Mathf.Abs(p.x) * .3f && p.z > .11f && p.z < .175f, Metal).Box(V(-.055f, .118f, .18f), V(.045f, .018f, .02f), Palette.GoldLight, Glows).Box(V(.055f, .118f, .18f), V(.045f, .018f, .02f), Palette.GoldLight, Glows));
+        // The sunrise: a ring and sixteen blades of light.
+        Vox(head, .026f, v => { v.Fill(V(-.75f, -.55f, -.24f), V(.75f, 1.05f, -.16f), gold, p => { float x = p.x, y = p.y - .2f, r = new Vector2(x, y).magnitude, a = Mathf.Abs(Mathf.Repeat(Mathf.Atan2(x, y) / Mathf.PI * 8 + .5f, 1) - .5f); int k = Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(x, y) / Mathf.PI * 8 + 16, 16)); return y > -.42f && (Mathf.Abs(r - .32f) < .035f || r > .36f && r < (k % 2 == 0 ? .72f : .54f) && a < (k % 2 == 0 ? .72f - r : .54f - r) * .85f); }, Metal).Paint(Palette.GoldLight, p => { float r = new Vector2(p.x, p.y - .2f).magnitude; return r > .29f && r < .315f || r > .4f && Mathf.Abs(Mathf.Repeat(Mathf.Atan2(p.x, p.y - .2f) / Mathf.PI * 8 + .5f, 1) - .5f) < .06f; }, Glows); });
+        Vox(j["foreR"], .028f, v => v.Limb(V(0, -.31f, -.9f), V(0, -.31f, 1.3f), W(.03f, .03f), W(.03f, .03f), gold, 2.4f, 0, Metal).Fill(V(-.03f, -.62f, 1.2f), V(.03f, 0, 1.85f), Palette.GoldLight, p => { float y = Mathf.Abs(p.y + .31f), z = p.z - 1.2f; return y < (z < .16f ? z * 1.5f : (.65f - z) * .48f); }, Glows)); Height = 2.1f; size = 1.02f;
     }
 
     void Villager()

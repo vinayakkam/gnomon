@@ -9,11 +9,12 @@ public partial class Game
     // ---------- the film camera ----------
     Vector3 camA, camB, lookA, lookB; float camT, camLen = 1; bool filming, skip; int endChoice = -1;
     /// Moves the camera from a to b while it looks from la to lb.
-    void Shot(Vector3 a, Vector3 la, Vector3 b, Vector3 lb, float time) { camA = a; camB = b; lookA = la; lookB = lb; camT = 0; camLen = time; }
+    void Shot(Vector3 a, Vector3 la, Vector3 b, Vector3 lb, float time) { camA = a; camB = b; lookA = la; lookB = lb; camT = 0; camLen = time; zoom = 52; }
+    float zoom = 52;
     void Shot(Vector3 a, Vector3 la, float drift = .4f) => Shot(a, la, a + (la - a).normalized * drift, la, 8);
     void Film()
     {
-        camT += Time.unscaledDeltaTime / camLen; float k = Mathf.Clamp01(camT); k = k * k * (3 - 2 * k); var at = Vector3.Lerp(camA, camB, k); var to = Vector3.Lerp(lookA, lookB, k); at.y = Mathf.Max(at.y, World.I.Height(at.x, at.z) + .4f); var rot = Quaternion.LookRotation(to - at);
+        camT += Time.unscaledDeltaTime / camLen; float k = Mathf.Clamp01(camT); k = k * k * (3 - 2 * k); var at = Vector3.Lerp(camA, camB, k); var to = Vector3.Lerp(lookA, lookB, k); cam.fieldOfView = zoom; float hand = Time.unscaledTime * .35f; at += new Vector3(Mathf.PerlinNoise(hand, 3) - .5f, Mathf.PerlinNoise(7, hand) - .5f, 0) * .07f; at.y = Mathf.Max(at.y, World.I.Height(at.x, at.z) + .4f); var rot = Quaternion.LookRotation(to - at);
         cam.transform.SetPositionAndRotation(at + Shaken(rot), rot); Shader.SetGlobalVector("_Focus", at + Vector3.up * 60); look = P.transform.position + Vector3.up;
     }
     IEnumerator Pause(float t) { for (; t > 0 && !skip; t -= Time.deltaTime) { if (In.Pause) skip = true; yield return null; } }
@@ -38,10 +39,10 @@ public partial class Game
     {
         P.Look(Vector3.forward); P.transform.position = At(31.6f, 0, 7); Sun.Day = .5f;
         Shot(Of(World.Dial, 0, 7, -15), Of(World.Dial, 0, 3, 2), Of(World.Dial, 0, 3, -11), Of(World.Dial, 0, 7, 12), 9); yield return Line("", "Long ago, the sun stopped above this valley. Nobody remembers who asked it to."); Hud.I.Fade();
-        Shot(At(24, 2.2f, 24), At(30, 1, 30), At(27, 1.8f, 25), At(30, 1.2f, 30), 9); yield return Line("", "Under a noon that never ended the shadows shrank, and were gone. So were the people who cast them."); Hud.I.Fade(); Sun.Day = .08f;
+        Shot(At(24, 2.2f, 24), At(30, 1, 30), At(27, 1.8f, 25), At(30, 1.2f, 30), 9); yield return Line("", "Under a noon that never ended the shadows shrank, and were gone. So were the people who cast them."); Hud.I.Fade(); Sun.Day = .15f; Sun.Snap();
         P.Figure.Act("kneel", 1, true); Shot(At(32.6f, .5f, 9.6f), At(31.6f, .7f, 7), At(33, 1.1f, 10.2f), At(31.6f, 1, 7), 8); yield return Pause(.4f); yield return Line("", "Then, one morning, the great dial cracked. A piece of it fell into the grass...");
         P.Figure.Rest(); Fx.Burst(P.transform.position + Vector3.up, 14, 2, Palette.Gold, Palette.GoldLight); Sfx.Play("lamp"); yield return Line("", "...and got up.");
-        Shot(At(31.6f, 2.2f, 1.6f), At(31, 1.4f, 9), At(31.6f, 2, 2.4f), At(31, 2.4f, 12), 6); yield return Line("", "And the sun began to fall."); Sun.Day = .08f; Yaw = 0; pitch = 21; reach = 4; look = P.transform.position + Vector3.up; Cut(); Set(GameState.Playing); Hud.I.Banner("GNOMON", Palette.Gold);
+        Shot(At(31.6f, 2.2f, 1.6f), At(31, 1.4f, 9), At(31.6f, 2, 2.4f), At(31, 2.4f, 12), 6); yield return Line("", "And the sun began to fall."); Sun.Day = .15f; Yaw = 0; pitch = 21; reach = 4; look = P.transform.position + Vector3.up; Cut(); Set(GameState.Playing); Hud.I.Banner("GNOMON", Palette.Gold);
     }
 
     // ---------- the village ----------
@@ -55,7 +56,7 @@ public partial class Game
             "You can't touch a Hollow. Your SHADOW can. Stand so your shadow covers one, then CLICK to strike.",
             "A long shadow reaches far but hits softly. A short one hits like a hammer. The sun decides... unless you do.",
             "Press F to set your lantern down. Your shadow will point away from it. That is how you aim.",
-            "West to the grove, east to the pond, north to the ruins. Bring the Hours home before dusk.",
+            "West to the grove, east to the pond, north to the ruins. Bring the Hours home before dusk.", "The far roads lead further out: a mill, a marsh, a palace. You will be stronger if you walk them. ESC shows you the map.",
         });
         else if (HourCount == 0) Talk("VESPER", "Step away from the lantern to stretch your shadow. Step close to make it strong.", "If you see a shadow on the ground with nobody standing in it, strike it with yours. Five of us went missing.", "The Hours remember things. When you touch one, don't be frightened by what you see.");
         else if (HourCount == 1) Talk("VESPER", "So you saw him. The King. He wasn't always bright. He used to have the loudest laugh in the valley.", "His girl was ill that spring. I was the physician. I still have the bag.");
@@ -101,7 +102,7 @@ public partial class Game
             if (id == 2) Shot(Of(World.Dial, -4.5f, 1.2f, 2.5f), Of(World.Dial, 0, 2, 8), Of(World.Dial, -3, 1.4f, 3.6f), Of(World.Dial, 0, 2, 8.6f), 16); else { float turn = Unblocked(site); Shot(Round(site, .6f, 1.7f, -4.4f, turn), Of(site, 0, 1.4f, 1), Round(site, 1.2f, 1.6f, -3.4f, turn), Of(site, 0, 1.3f, 1), 16); }
             yield return Pause(2.2f); foreach (var l in Memories[id].text) yield return Line("", l); foreach (var g in ghosts) Destroy(g);
             P.transform.position = me; P.Figure.Rest(); Sun.Day = day; Hud.I.Tinted(false); Hud.I.Fade(); Sfx.Tune("valley"); Cut();
-            Talk("AN HOUR RETURNS", $"The sun climbs back a little. You can now wear the shadow of the {f.Name}. {f.Info}", all ? "That was the last one. The gate to the great dial is open, north of the ruins." : $"Change shadows with Q, or with the keys 1 to {P.Forms.Count}.");
+            Talk("AN HOUR RETURNS", HourCount == 2 ? () => Scene(Interlude()) : null, new[] { $"The sun climbs back a little. You can now wear the shadow of the {f.Name}. {f.Info}", all ? "That was the last one. The gate to the great dial is open, north of the ruins." : $"Change shadows with Q, or with the keys 1 to {P.Forms.Count}." });
         }
     }
 
@@ -127,11 +128,11 @@ public partial class Game
     void Settle(Body b, Vector3 at, Vector3 face) { b.transform.position = at; b.Facing = face; b.Lift = 0; b.Chatty = false; }
     IEnumerator Fallen()
     {
-        var c = World.Dial; Sfx.Tune(""); king.Act("stagger", 2, true); king.Glow = 0; king.Tint = new Color(1, 1, 1, 1); var k = Boss.transform.position; var away = Of(c, 0, 0, 0) - k; away.y = 0; away = away.magnitude > 1 ? away.normalized : Vector3.back; var beside = Vector3.Cross(Vector3.up, away); Settle(P.Figure, k + away * 3.6f + beside * 1.9f, -away); Shot(k + away * 7 - beside * 1.2f + Vector3.up * 1.4f, k + Vector3.up * 1.9f, k + away * 8.2f - beside * .6f + Vector3.up * 2, k + Vector3.up * 1.7f, 3.5f); yield return Pause(2.6f); Hud.I.Fade();
+        var c = World.Dial; Sfx.Tune(""); king.Act("stagger", 2, true); king.Flash(0); king.Glow = 0; king.Lift = 0; king.Tint = new Color(1, 1, 1, 1); var k = Boss.transform.position; var away = Of(c, 0, 0, 0) - k; away.y = 0; away = away.magnitude > 1 ? away.normalized : Vector3.back; var beside = Vector3.Cross(Vector3.up, away); Settle(P.Figure, k + away * 3.6f + beside * 1.9f, -away); Shot(k + away * 7 - beside * 1.2f + Vector3.up * 1.4f, k + Vector3.up * 1.9f, k + away * 8.2f - beside * .6f + Vector3.up * 2, k + Vector3.up * 1.7f, 3.5f); yield return Pause(2.6f); Hud.I.Fade();
         P.TakeLamp(); Sun.Gloom = .3f; Settle(king, Of(c, 0, 0, 3), Vector3.back); king.Act("kneel", 1, true); Settle(P.Figure, Of(c, 1.7f, 0, -.4f), Vector3.forward); World.I.Gate(false); Settle(child, Of(c, -.2f, 0, -8), Vector3.forward); Settle(vesper, Of(c, -2.6f, 0, -7), Vector3.forward);
         Shot(Of(c, -3, 1.3f, -2.6f), Of(c, 0, 1.5f, 3), .5f); yield return Line("NOON KING", "Do it, then. Put it back. I am so tired of holding it up.");
         Shot(Of(c, -2.6f, 1.5f, -1), Of(c, -.3f, .9f, -7), .6f); StartCoroutine(Walk(child, Of(c, -.1f, 0, .9f), 1.7f)); StartCoroutine(Walk(vesper, Of(c, -2.4f, 0, -2.4f), 1.5f)); Sfx.Tune("memory"); yield return Line("PIP", "You're the man who waves."); yield return Pause(1.4f);
-        Shot(Of(c, -2.3f, 1.1f, .3f), Of(c, 0, 1.3f, 2.3f), .3f); yield return Line("NOON KING", "Pip. Don't look, love. It's bright."); child.Act("reach", 1.2f, true); yield return Line("PIP", "You're always bright. That's why I could never see your face."); yield return Line("PIP", "Papa. It's been the same day for so long. I'd like to see what happens next.");
+        Shot(Of(c, -3.6f, 1.5f, -2.2f), Of(c, 0, 1.45f, 2.2f), .3f); yield return Line("NOON KING", "Pip. Don't look, love. It's bright."); child.Act("reach", 1.2f, true); yield return Line("PIP", "You're always bright. That's why I could never see your face."); yield return Line("PIP", "Papa. It's been the same day for so long. I'd like to see what happens next.");
         king.Act("bowed", 1, true); Shot(Of(c, 2.7f, 2, -3.6f), Of(c, .4f, 1.2f, 2), .6f); yield return Line("VESPER", "It's yours to decide, hand of the dial. It always was."); skip = false; Set(GameState.Choosing); Hud.I.Offer();
         while (endChoice < 0) yield return null; Set(GameState.Scene); skip = false; if (endChoice == 0) yield return Sunset(); else yield return Noon();
     }
@@ -149,7 +150,7 @@ public partial class Game
         Hud.I.Fade(); Hollowed(c); Shot(Of(c, -7, 3.2f, -7.5f), Of(c, 0, 1, 0), Of(c, -5.4f, 2.6f, -7), Of(c, 0, 1.2f, 0), 9); yield return Line("", "All over the valley the shadows come home, and the people come home with them."); yield return Line("", "Somebody lights a lantern. Then everybody does. Nobody sleeps, in case they miss it.");
         Hud.I.Fade(); Shot(Of(c, 1.6f, .9f, -.2f), Of(c, 0, .7f, 2.2f), .3f); yield return Line("THE KING", "She's asleep. Vesper... is she..."); yield return Line("VESPER", "She's breathing. Clear as a bell."); yield return Line("VESPER", "It was that day that was killing her, you old fool. It only needed to end.");
         Hud.I.Fade(); World.I.Lamps.RemoveAll(l => l == ember || l.Flicker == .15f); foreach (var l in FindObjectsByType<Body>(FindObjectsSortMode.None)) if (l.name == "lantern") l.Visible = false; Sun.Night = 0; Sun.Day = .2f; child.Act("wave", 2.4f, false, true); child.transform.position = Of(c, 0, 0, -3.4f); child.Facing = Vector3.back; dad.Act("lookup", 1, true); dad.transform.position = Of(c, 1, 0, -3); Sun.Snap(); Settle(P.Figure, Of(c, -1, 0, -2.8f), Vector3.back);
-        Shot(Of(c, .2f, .9f, -7.4f), Of(c, 0, 1.2f, -2), Of(c, .2f, 2.6f, -9.4f), Of(c, 0, 2.6f, 2), 10); yield return Line("", "And in the morning, there is a morning."); yield return Line("PIP", "Papa! Papa, I'm NINE!"); yield return Pause(1.6f); Finish("DAYBREAK", "The Hours turn again. Every shadow in the valley came home.");
+        Shot(Of(c, .2f, .9f, -7.4f), Of(c, 0, 1.2f, -2), Of(c, .2f, 2.6f, -9.4f), Of(c, 0, 2.6f, 2), 10); yield return Line("", "And in the morning, there is a morning."); yield return Line("PIP", "Papa! Papa, I'm NINE!"); if (QuestsDone >= 6) { yield return Line("", "By evening there is a table in the square. Osric sings all forty verses. Nobody stops him."); yield return Line("", "Pip wears a red ribbon, and flies a kite, because the wind is back. The King holds the string. He has a very loud laugh."); } yield return Pause(1.2f); skip = false; yield return Coronation();
     }
     void Hollowed(Vector2 c) { int i = 0; foreach (var (k, x, z) in new[] { ("farmer", -3.6f, -2f), ("weaver", -4.4f, -.4f), ("miller", 3.8f, -2.2f), ("smith", 4.6f, -.2f), ("weaver", 2.6f, -3.8f), ("farmer", -2f, -4f) }) { var b = Person(k, c + new Vector2(x, z)); b.Chatty = false; b.Facing = At(-x, 0, 2 - z); b.Act(i++ % 2 == 0 ? "lookup" : "wave", 2.6f, i % 2 == 1, i % 2 == 0); var l = Person("lantern", c + new Vector2(x * .82f, z * .82f)); World.I.Lamps.Add(new Lamp { Pos = l.transform.position + Vector3.up * .5f, Col = Palette.Gold * 1.5f, Range = 5, Flicker = .15f }); } }
 

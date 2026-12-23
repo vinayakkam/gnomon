@@ -15,6 +15,7 @@ float Bayer(float2 p)
 void SeeThrough(float3 w, float2 px)
 {
     float3 a = _WorldSpaceCameraPos, d = _Focus.xyz - a; float len = length(d); d /= len;
+    clip(saturate((length(w - a) - 1.3) / 1.5) - Bayer(px) * 0.98);   // nothing may fill the screen by standing right at the camera
     float t = dot(w - a, d); if (t > len - 0.7) return;
     float r = length(w - a - d * max(t, 0)); clip(saturate((r - 0.55) / 0.9) - Bayer(px) * 0.98);
 }

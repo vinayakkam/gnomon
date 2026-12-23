@@ -7,6 +7,8 @@ public class Sun : MonoBehaviour
     public float Day = .08f;                    // 0 = sunrise, 1 = sunset
     public float Elevation { get; private set; }
     public Vector3 ShadowDir { get; private set; }
+    /// Held: the King has stopped the sky. Gloom: he has drawn the light into himself. Night: only after the story ends.
+    public bool Held; public float Gloom, Night; float gloom, night;
     Light key; float shown;
 
     static readonly Gradient light = Ramp((0, 0xFF9A5C), (.15f, 0xFFC98F), (.35f, 0xFFEBCB), (.6f, 0xFFF1DA), (.8f, 0xFFC27A), (.92f, 0xFF7F42), (1, 0xC8402E));
@@ -27,8 +29,8 @@ public class Sun : MonoBehaviour
     }
     void Update()
     {
-        if (Game.I.State == GameState.Playing) Day = Mathf.Min(1, Day + Time.deltaTime / DayLength);
-        shown = Mathf.MoveTowards(shown, Day, Mathf.Max(.02f, Mathf.Abs(shown - Day) * 2) * Time.unscaledDeltaTime); Apply();
+        if (Game.I.State == GameState.Playing && !Held) Day = Mathf.Min(1, Day + Time.deltaTime / DayLength);
+        shown = Mathf.MoveTowards(shown, Day, Mathf.Max(.02f, Mathf.Abs(shown - Day) * 2) * Time.unscaledDeltaTime); gloom = Mathf.MoveTowards(gloom, Gloom, Time.unscaledDeltaTime * .8f); night = Mathf.MoveTowards(night, Night, Time.unscaledDeltaTime * .25f); Apply();
     }
     void Apply()
     {
@@ -36,8 +38,8 @@ public class Sun : MonoBehaviour
         float a = Mathf.PI * (1 - shown), e = Elevation * Mathf.Deg2Rad;
         ShadowDir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a) * .8f + .12f).normalized;
         transform.rotation = Quaternion.LookRotation(ShadowDir * Mathf.Cos(e) + Vector3.down * Mathf.Sin(e));
-        var c = light.Evaluate(shown); key.color = c; key.intensity = Mathf.Lerp(1.15f, 1.9f, Mathf.InverseLerp(11, 45, Elevation));
-        Color s = sky.Evaluate(shown).linear, h = haze.Evaluate(shown).linear; float up = Mathf.Lerp(.62f, .85f, Mathf.InverseLerp(11, 50, Elevation));
-        Shader.SetGlobalVector("_AmbSky", s * up); Shader.SetGlobalVector("_AmbGround", Color.Lerp(s * .28f, Palette.Soil.linear * .4f, .55f)); h.a = .0125f; Shader.SetGlobalVector("_FogCol", h); Shader.SetGlobalVector("_SunGlow", c.linear * .55f);
+        var c = Color.Lerp(Color.Lerp(light.Evaluate(shown), new Color(1, .42f, .2f), gloom), new Color(.42f, .55f, .95f), night); key.color = c; key.intensity = Mathf.Lerp(1.15f, 1.9f, Mathf.InverseLerp(11, 45, Elevation)) * (1 - gloom * .8f) * (1 - night * .72f);
+        float dim = (1 - gloom * .72f) * (1 - night * .84f); Color s = Color.Lerp(sky.Evaluate(shown).linear, new Color(.2f, .28f, .6f), night) * dim, h = Color.Lerp(Color.Lerp(haze.Evaluate(shown).linear, new Color(.5f, .13f, .07f), gloom), new Color(.12f, .16f, .34f), night) * dim; float up = Mathf.Lerp(.62f, .85f, Mathf.InverseLerp(11, 50, Elevation));
+        Shader.SetGlobalVector("_AmbSky", s * up); Shader.SetGlobalVector("_AmbGround", Color.Lerp(s * .28f, Palette.Soil.linear * .4f * dim, .55f)); h.a = .0125f; Shader.SetGlobalVector("_FogCol", h); Shader.SetGlobalVector("_SunGlow", c.linear * .55f * dim); Shader.SetGlobalFloat("_Night", night);
     }
 }

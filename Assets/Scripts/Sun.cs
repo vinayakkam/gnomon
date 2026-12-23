@@ -32,14 +32,16 @@ public class Sun : MonoBehaviour
         if (Game.I.State == GameState.Playing && !Held) Day = Mathf.Min(1, Day + Time.deltaTime / DayLength);
         shown = Mathf.MoveTowards(shown, Day, Mathf.Max(.02f, Mathf.Abs(shown - Day) * 2) * Time.unscaledDeltaTime); gloom = Mathf.MoveTowards(gloom, Gloom, Time.unscaledDeltaTime * .8f); night = Mathf.MoveTowards(night, Night, Time.unscaledDeltaTime * .25f); Apply();
     }
+    /// Jumps straight to the wanted light, for a cut between two scenes.
+    public void Snap() { shown = Day; gloom = Gloom; night = Night; Apply(); }
     void Apply()
     {
         Elevation = 11 + 57 * Mathf.Sin(Mathf.PI * Mathf.Clamp01(shown * .96f + .02f));
         float a = Mathf.PI * (1 - shown), e = Elevation * Mathf.Deg2Rad;
         ShadowDir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a) * .8f + .12f).normalized;
         transform.rotation = Quaternion.LookRotation(ShadowDir * Mathf.Cos(e) + Vector3.down * Mathf.Sin(e));
-        var c = Color.Lerp(Color.Lerp(light.Evaluate(shown), new Color(1, .42f, .2f), gloom), new Color(.42f, .55f, .95f), night); key.color = c; key.intensity = Mathf.Lerp(1.15f, 1.9f, Mathf.InverseLerp(11, 45, Elevation)) * (1 - gloom * .8f) * (1 - night * .72f);
-        float dim = (1 - gloom * .72f) * (1 - night * .84f); Color s = Color.Lerp(sky.Evaluate(shown).linear, new Color(.2f, .28f, .6f), night) * dim, h = Color.Lerp(Color.Lerp(haze.Evaluate(shown).linear, new Color(.5f, .13f, .07f), gloom), new Color(.12f, .16f, .34f), night) * dim; float up = Mathf.Lerp(.62f, .85f, Mathf.InverseLerp(11, 50, Elevation));
+        var c = Color.Lerp(Color.Lerp(light.Evaluate(shown), new Color(1, .42f, .2f), gloom), new Color(.42f, .55f, .95f), night); key.color = c; key.intensity = Mathf.Lerp(1.15f, 1.9f, Mathf.InverseLerp(11, 45, Elevation)) * (1 - gloom * .8f) * (1 - night * .55f);
+        float dim = (1 - gloom * .72f) * (1 - night * .6f); Color s = Color.Lerp(sky.Evaluate(shown).linear, new Color(.2f, .28f, .6f), night) * dim, h = Color.Lerp(Color.Lerp(haze.Evaluate(shown).linear, new Color(.5f, .13f, .07f), gloom), new Color(.12f, .16f, .34f), night) * dim; float up = Mathf.Lerp(.62f, .85f, Mathf.InverseLerp(11, 50, Elevation));
         Shader.SetGlobalVector("_AmbSky", s * up); Shader.SetGlobalVector("_AmbGround", Color.Lerp(s * .28f, Palette.Soil.linear * .4f * dim, .55f)); h.a = .0125f; Shader.SetGlobalVector("_FogCol", h); Shader.SetGlobalVector("_SunGlow", c.linear * .55f * dim); Shader.SetGlobalFloat("_Night", night);
     }
 }

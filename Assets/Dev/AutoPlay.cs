@@ -8,7 +8,7 @@ using UnityEngine;
 public class AutoPlay : MonoBehaviour
 {
     /// Which ending the test player picks: 0 sunset, 1 noon.
-    public static int Ending; int traded = -1; float sceneShot;
+    public static int Ending; int traded = -1; float sceneShot, bossAt;
     static string dir; static int errors; int shots; float began; string last = "";
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Go()
@@ -51,8 +51,8 @@ public class AutoPlay : MonoBehaviour
         g.Sun.Day = .3f; g.Yaw = 62; g.P.transform.position = new(30, 0, 18); for (int i = 0; i < 26; i++) { In.BotMove = new(0, 1); yield return new WaitForSeconds(.02f); } for (int i = 0; i < 8; i++) { In.BotMove = new(0, 1); Shot("run" + i); yield return new WaitForSeconds(.066f); } In.BotMove = Vector2.zero;
         yield return new WaitForSeconds(.5f); In.BotAttack = true; yield return null; In.BotAttack = false; for (int i = 0; i < 8; i++) { Shot("swing" + i); yield return new WaitForSeconds(.05f); }
         // One of each, close up.
-        g.Enemies.Clear(); foreach (var (k, x) in new[] { (Kind.Wisp, -2.8f), (Kind.Hound, -1.2f), (Kind.Moth, .8f), (Kind.Stag, 2.4f), (Kind.King, 4.6f) }) { var o = new GameObject("Show " + k); o.transform.position = new(30 + x, 0, 15.5f); var b = Body.Make(o, k.ToString().ToLower()); b.Facing = k == Kind.Hound ? new Vector3(-1, 0, -.6f) : Vector3.back; }
-        yield return At("creatures", 30.4f, 13, 0, .3f);
+        g.Enemies.Clear(); foreach (var (k, x) in new[] { (Kind.Wisp, -4.6f), (Kind.Hound, -2.6f), (Kind.Moth, -1.2f), (Kind.Stag, 1.8f), (Kind.King, 4.4f) }) { var o = new GameObject("Show " + k); o.transform.position = new(30 + x, 0, 67); var b = Body.Make(o, k.ToString().ToLower()); b.Facing = k == Kind.Hound ? new Vector3(-1, 0, -.6f) : Vector3.back; }
+        yield return At("creatures", 30, 62.5f, 0, .35f);
         int fi = 0; var show = FindObjectsByType<Body>(FindObjectsSortMode.None); foreach (var b in show) if (b.name.StartsWith("Show")) { b.Windup = 1; } yield return new WaitForSeconds(.4f); Shot("windup"); yield return null; foreach (var b in show) if (b.name.StartsWith("Show")) { b.Windup = 0; b.Strike = 1; b.Facing = Vector3.back; } yield return new WaitForSeconds(.14f); Shot("strike"); yield return new WaitForSeconds(.5f);
         foreach (var b in show) if (b.name.StartsWith("Show")) b.Die(new Vector3(.3f, 0, 1)); for (; fi < 4; fi++) { yield return new WaitForSeconds(.28f); Shot("death" + fi); } yield return new WaitForSeconds(.3f);
     }
@@ -67,9 +67,9 @@ public class AutoPlay : MonoBehaviour
             if (g.State == GameState.Title) In.BotAny = true;
             else if (g.State == GameState.Talking) { In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.1f); continue; }
             else if (g.State == GameState.Scene) { if (Time.unscaledTime > sceneShot) { sceneShot = Time.unscaledTime + 3; Shot("scene"); } yield return null; continue; }
-            else if (g.State == GameState.Choosing) { Shot("choice"); yield return new WaitForSecondsRealtime(1); In.BotNum = Ending; yield return null; Clear(); In.BotUse = true; yield return null; Clear(); }
+            else if (g.State == GameState.Choosing) { yield return new WaitForSecondsRealtime(.7f); Shot("choice"); yield return new WaitForSecondsRealtime(.4f); In.BotNum = Ending; yield return null; Clear(); In.BotUse = true; yield return null; Clear(); }
             else if (g.State == GameState.Leveling) { In.BotNum = 1; }
-            else if (g.State == GameState.Trading) { Shot("forge"); yield return new WaitForSecondsRealtime(.5f); for (int i = 0; i < 4; i++) { In.BotNum = i; yield return null; Clear(); yield return null; } Log($"SHOP left {g.Shards} edge {p.Edge} plate {p.Plate}"); g.Resume(); traded = g.Shards; }
+            else if (g.State == GameState.Trading) { yield return new WaitForSecondsRealtime(.6f); Shot("forge"); yield return new WaitForSecondsRealtime(.2f); for (int i = 0; i < 4; i++) { In.BotNum = i; yield return null; Clear(); yield return null; } Log($"SHOP left {g.Shards} edge {p.Edge} plate {p.Plate}"); g.Resume(); traded = g.Shards; }
             else if (g.State == GameState.Playing)
             {
                 if (Time.time > nextLog) { nextLog = Time.time + 10; Log($"pos {me.x:0},{me.z:0} hp {p.Hp:0} day {g.Sun.Day:0.00} left {g.Enemies.Count} hours {g.HourCount} len {p.Length:0.0} pow {p.Power:0.0}" + (g.Boss ? $" boss {g.Boss.Hp:0}" : "")); }
@@ -85,7 +85,7 @@ public class AutoPlay : MonoBehaviour
                     if (Vector3.Dot(p.Dir, dirTo.normalized) < .2f) In.BotMove = new Vector2(dirTo.x, dirTo.z).normalized;
                     if (p.Touches(fp, foe.Radius)) In.BotAttack = true;
                     if (best < 1.3f && Random.value < .06f) In.BotDash = true;
-                    if (g.Boss) Dodge(g, me);
+                    if (g.Boss) { Dodge(g, me); if (Time.time > bossAt) { bossAt = Time.time + 3.1f; Shot("king"); } }
                     if (In.BotAttack && ++seenFights is 3 or 40 or 90 or 160) Shot("fight");
                     if (p.LampOut && !lampShot && p.Length > 2) { lampShot = true; Shot("lantern"); }
                     if (g.Boss && !bossShot && p.LampOut) { bossShot = true; Shot("boss"); }

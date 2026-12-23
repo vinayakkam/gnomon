@@ -29,9 +29,11 @@ public partial class Game
     }
     IEnumerator Walk(Body who, Vector3 to, float speed)
     {
-        while (!skip) { var d = to - who.transform.position; d.y = 0; if (d.magnitude < .06f) break; who.Facing = d; who.transform.position += Vector3.ClampMagnitude(d.normalized * speed * Time.deltaTime, d.magnitude); yield return null; } who.transform.position = new(to.x, 0, to.z);
+        while (!skip) { var d = to - who.transform.position; d.y = 0; if (d.magnitude < .06f) break; who.Facing = d.normalized; who.transform.position += Vector3.ClampMagnitude(d.normalized * speed * Time.deltaTime, d.magnitude); yield return null; } who.transform.position = new(to.x, 0, to.z);
     }
-    void Scene(IEnumerator s) { skip = false; filming = true; Hud.I.Prompt = ""; Set(GameState.Scene); StartCoroutine(s); }
+    /// What the running scene is called.
+    public static string SceneName = "";
+    void Scene(IEnumerator s) { var kind = s.GetType().Name; SceneName = kind.Contains('>') ? kind[1..kind.IndexOf('>')] : kind; SceneName = System.Text.RegularExpressions.Regex.Replace(SceneName, "[^A-Za-z0-9]", ""); skip = false; filming = true; Hud.I.Prompt = ""; Set(GameState.Scene); StartCoroutine(s); }
     void Cut() { filming = bare = false; if (P && P.Figure) P.Figure.HoldLamp(!P.LampOut); Hud.I.Caption("", ""); }
     static Vector3 At(float x, float y, float z) => new(x, y, z);
     static Vector3 Of(Vector2 p, float x, float y, float z) => new(p.x + x, y, p.y + z);

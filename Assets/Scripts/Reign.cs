@@ -7,7 +7,7 @@ using UnityEngine;
 public partial class Game
 {
     public bool Crowned { get; private set; } public int Today { get; private set; } = 1; public int Gold { get; private set; } = 18; public int Joy { get; private set; } = 5; public int Folk { get; private set; } = 31;
-    enum Hour_ { Court, Works, Ride, Night, Bed, Last, Mask, Wards, Siege } Hour_ hour; int built, wave; float calmAt; bool melted, together; Body elder, mason; readonly List<Body> crowd = new(); string goal = "";
+    enum Hour_ { Court, Works, Ride, Night, Bed, Last, Mask, Wards, Siege, Trial } Hour_ hour; int built, wave; float calmAt; bool melted, together; Body elder, mason; readonly List<Body> crowd = new(); string goal = "";
     static readonly Vector2 Hall = new(30, 109); static Vector3 In_(float x, float y, float z) => Of(Hall, x, y, z); static Vector3 F_(float x, float y, float z) => new(30 + x, y, 94.2f + z); static readonly Vector2 Seat = Hall + new Vector2(0, 4.2f), Table = Hall + new Vector2(-3.1f, 2.1f);
     public static readonly (string name, string info, int cost)[] Projects =
     {
@@ -16,7 +16,7 @@ public partial class Game
 
     // ---------- close-ups ----------
     /// Looks somebody in the face, with a longer lens.
-    void CloseUp(Body b, float side = .7f, float far = 2.5f, float lens = 34) { float h = b.Height * (b.Move is "sitting" ? .5f : .86f) - (b == P.Figure && Body.Regal >= 2 ? .24f : 0); var f = b.Facing; f.y = 0; f = f.sqrMagnitude > .01f ? f.normalized : Vector3.back; var r = Vector3.Cross(Vector3.up, f); var at = b.transform.position + f * far + r * side + Vector3.up * h; var to = b.transform.position + Vector3.up * (h - .04f) - r * .12f; Shot(at, to, at - f * .28f, to, 7); zoom = lens; }
+    void CloseUp(Body b, float side = .7f, float far = 2.5f, float lens = 34) { float h = b.Height * (b.Move is "sitting" ? .5f : .86f) - (b == P.Figure && Body.Regal >= 2 ? .24f : 0) - (b.Move is "sit" or "sitdown" ? .4f : 0); var f = b.Facing; f.y = 0; f = f.sqrMagnitude > .01f ? f.normalized : Vector3.back; var r = Vector3.Cross(Vector3.up, f); var at = b.transform.position + f * far + r * side + Vector3.up * h; var to = b.transform.position + Vector3.up * (h - .04f) - r * .12f; Shot(at, to, at - f * .28f, to, 7); zoom = lens; }
     Body Guest(string kind, float x, float z, Vector3 face) { var b = Person(kind, Hall + new Vector2(x, z)); b.Facing = face; b.Chatty = false; crowd.Add(b); return b; }
     void Dismiss() { foreach (var b in crowd) if (b) Destroy(b.gameObject); crowd.Clear(); }
 
@@ -25,20 +25,31 @@ public partial class Game
     IEnumerator Coronation()
     {
         Hud.I.Fade(); foreach (var b in FindObjectsByType<Body>(FindObjectsSortMode.None)) if (b.name is "father" or "lantern" or "farmer" or "weaver" or "miller" or "smith" && !people.Exists(n => n.Body == b) && b != smith) Destroy(b.gameObject); if (Boss) { var old = Boss.gameObject; Boss = null; Destroy(old); }
-        Quiet(); yield return Raising(); skip = false; if (Body.Regal == 0) { yield return ForgeStory(); skip = false; } Hud.I.Fade(); Sun.Held = true; Sun.Night = Sun.Gloom = 0; Sun.Day = .3f; Sun.Snap(); Sfx.Tune("memory"); vesper.Visible = true; Settle(vesper, At(World.VesperPos.x, 0, World.VesperPos.y), Vector3.back);
+        Quiet(); if (!Practice) yield return Raising(); skip = false; if (Body.Regal == 0) { yield return ForgeStory(); skip = false; } Hud.I.Fade(); Sun.Held = true; Sun.Night = Sun.Gloom = 0; Sun.Day = .3f; Sun.Snap(); Sfx.Tune("memory"); vesper.Visible = true; Settle(vesper, At(World.VesperPos.x, 0, World.VesperPos.y), Vector3.back);
         Shot(F_(-16, 13, -34), F_(0, 6, 6), F_(-9, 9, -30), F_(0, 8, 8), 9); yield return Line("", "A castle is a promise. Somebody has to live in it, and keep it."); yield return Line("", "They come up the red road at first light, all of them, and they have already decided who.");
         Hud.I.Fade(); child.Rest(); Settle(child, In_(1.6f, 0, 3.4f), At(-1, 0, -.2f)); Settle(P.Figure, In_(0, 0, 2.6f), Vector3.forward); Settle(elder, In_(0, 0, 4.1f), Vector3.back); int i = 0; foreach (var (k, x, z) in new[] { ("farmer", -2.3f, 1f), ("weaver", 2.4f, .6f), ("miller", -2.5f, -1f), ("smith", 2.5f, -1.2f), ("weaver", -2.2f, -3f), ("farmer", 2.3f, -3.1f), ("miller", 2.6f, -5f), ("vesper", -2.4f, 2.7f) }) { var b = Guest(k, x, z, At(-x * .4f, 0, 1)); if (i++ % 3 == 1) b.Act("lookup", 2, true); }
-        Shot(In_(0, 1.7f, -7.4f), In_(0, 1.4f, 4), In_(0, 1.9f, -2.2f), In_(0, 1.4f, 4), 6); yield return Line("THE OLD KING", "I wore this for a hundred years, and I only ever used it to hold one thing still."); CloseUp(elder, -.6f); yield return Line("THE OLD KING", "It isn't for that. I think it is for noticing people."); CloseUp(child, .5f, 2.2f); yield return Line("PIP", "You have to kneel. I practised. I'm the one who says when.");
+        Shot(In_(0, 1.7f, -7.4f), In_(0, 1.4f, 4), In_(0, 1.9f, -2.2f), In_(0, 1.4f, 4), 6); yield return Line("THE OLD KING", "I wore this for a hundred years, and I only ever used it to hold one thing still."); CloseUp(elder, -.45f, 1.15f, 46); yield return Line("THE OLD KING", "It isn't for that. I think it is for noticing people."); CloseUp(child, .5f, 2.2f); yield return Line("PIP", "You have to kneel. I practised. I'm the one who says when.");
         P.Figure.Act("kneel", 1, true); elder.Act("reach", 1.2f, true); Shot(In_(-2.4f, 1, 1.4f), In_(0, 1.1f, 3.2f), In_(-1.8f, 1.2f, 1.7f), In_(0, 1.2f, 3.2f), 4); zoom = 44; yield return Pause(1.8f); yield return Line("PIP", "Now!"); Sfx.Play("hour"); Fx.Burst(In_(0, 1.5f, 2.6f), 60, 4, Palette.Gold, Palette.GoldLight); Hud.I.Fade(); P.Dress(2); elder.Rest(); Settle(elder, In_(-1.7f, 0, 3.9f), At(1, 0, -.6f)); P.Figure.Rest(); Settle(P.Figure, In_(0, 0, 3.4f), Vector3.back); foreach (var b in crowd) b.Act("wave", 2.4f, false, true); child.Act("wave", 2, false, true);
-        var me = P.transform.position; Shot(me + At(.7f, .4f, -2.9f), me + At(0, .9f, 0), me + At(.2f, 1.7f, -3.1f), me + At(0, 1.6f, 0), 4.5f); Hud.I.Card(Body.Hero == 1 ? "THE QUEEN OF EVENING" : "THE KING OF EVENING", "who was once the hand of a clock"); yield return Pause(4); Hud.I.Card("", ""); yield return Enthroned(); Shot(In_(1.3f, 2.5f, 7), In_(0, 1.2f, -4), In_(1.6f, 3.2f, 7.2f), In_(0, 1.4f, -6), 5); yield return Line("BRAM", "Speech!"); yield return Line("", "You think about it for a while. Then you ask if anybody needs anything."); yield return Line("OSRIC", "Actually...");
+        var me = P.transform.position; Shot(me + At(.7f, .4f, -2.9f), me + At(0, .9f, 0), me + At(.2f, 1.7f, -3.1f), me + At(0, 1.6f, 0), 4.5f); Hud.I.Card(Body.Hero == 1 ? "THE QUEEN OF EVENING" : "THE KING OF EVENING", "who was once the hand of a clock"); yield return Pause(4); Hud.I.Card("", ""); yield return Enthroned(); Shot(In_(1.1f, 1.9f, 4.7f), In_(0, 1.2f, -4), In_(.7f, 2, 4.4f), In_(0, 1.3f, -6), 5); yield return Line("BRAM", "Speech!"); yield return Line("", "You think about it for a while. Then you ask if anybody needs anything."); yield return Line("OSRIC", "Actually...");
+        // Played as one piece, a year goes by here, and the mask comes next.
+        if (straight) { Dismiss(); child.Rest(); Crowned = true; Q("iron").State = 2; Today = 6; built = 31; Joy = 14; Folk = 101; skip = false; yield return Envoy(); skip = false; filming = true; Set(GameState.Scene); yield return Masking(); straight = false; yield break; }
         Dismiss(); child.Rest(); Settle(child, In_(2.4f, 0, 2.2f), At(-1, 0, -.4f)); Q("iron").State = 2; Crowned = true; Dawn(false); P.transform.position = In_(0, 0, 1.4f); P.Look(Vector3.forward); Yaw = 0; pitch = 12; look = P.transform.position + Vector3.up; Hud.I.Fade(); Cut(); Set(GameState.Playing); Hud.I.Banner("THE FIRST DAY", Palette.Gold);
     }
     /// The walk up the steps, and the sitting down.
     IEnumerator Enthroned()
     {
-        var me = P.Figure; me.Rest(); foreach (var b in crowd) { b.Rest(); b.Facing = At(In_(0, 0, 0).x - b.transform.position.x, 0, 7); } Sfx.Tune("memory"); Settle(me, In_(0, 0, 2.2f), Vector3.forward); Shot(In_(.5f, .7f, -1.6f), In_(0, 2.2f, 7), In_(.2f, 1.3f, 2.4f), In_(0, 2.5f, 8), 5); float Step(float z) => z < 5 ? 0 : z < 5.35f ? .15f : z < 5.65f ? .3f : .44f;
-        for (float z = 2.2f; z < 5.5f && !skip; z += 1.05f * Time.deltaTime) { me.Facing = Vector3.forward; var p = me.transform.position; me.transform.position = In_(0, Mathf.MoveTowards(p.y, Step(z + .15f), .9f * Time.deltaTime), z); yield return null; } yield return Line("", "It was built for somebody who never once sat down.");
-        Hud.I.Fade(); Settle(me, In_(0, .95f, 6.3f), Vector3.back); me.Act("sit", 1, true); foreach (var b in crowd) b.Act("bowed", 2, true); Shot(In_(1.7f, 1.1f, 2.4f), In_(0, 2.1f, 6.4f), In_(.1f, 1.5f, 1.6f), In_(0, 2.5f, 6.4f), 6); Sfx.Play("hour"); Fx.Burst(In_(0, 3.4f, 6.6f), 80, 5, Palette.Gold, Palette.GoldLight, Palette.Rose); Hud.I.Card("THE EVENING THRONE", ""); yield return Pause(3.2f); Hud.I.Card("", ""); Shot(In_(.95f, 2, 4), In_(0, 1.7f, 6.3f), In_(.6f, 2.05f, 3.8f), In_(0, 1.75f, 6.3f), 5); zoom = 40; yield return Line("", "You sit down."); Shot(In_(0, 2, -10), In_(0, 3, 6), In_(0, 2.6f, -5), In_(0, 3, 6), 7); yield return Line("", "Outside, on time, the sun begins to set."); foreach (var b in crowd) b.Act("wave", 2.4f, false, true);
+        // Up the steps, seen from behind and below.
+        var me = P.Figure; me.Rest(); Settle(elder, In_(-3.1f, 0, 2.3f), At(1, 0, 1)); Settle(child, In_(2.7f, 0, 2.1f), At(-1, 0, 1)); foreach (var b in crowd) { b.Rest(); b.Facing = At(In_(0, 0, 0).x - b.transform.position.x, 0, 7); } Sfx.Tune("memory"); Settle(me, In_(0, 0, 2.2f), Vector3.forward); Shot(In_(.7f, .6f, -1.2f), In_(0, 2.2f, 7), In_(.3f, 1.2f, 2), In_(0, 2.4f, 8), 5.5f); float Step(float z) => z < 5 ? 0 : z < 5.35f ? .15f : z < 5.65f ? .3f : .46f;
+        for (float z = 2.2f; z < 5.95f && !skip; z += 1.05f * Time.deltaTime) { var p = me.transform.position; me.transform.position = In_(0, Mathf.MoveTowards(p.y, Step(z + .15f), .9f * Time.deltaTime), z); yield return null; } me.transform.position = In_(0, .46f, 5.95f); yield return Line("", "It was built for somebody who never once sat down.");
+        // He turns round, and there they all are.
+        Shot(In_(1.5f, 1.5f, 2.6f), In_(0, 1.75f, 6), In_(.9f, 1.4f, 3), In_(0, 1.75f, 6), 4); for (float t = 0; t < 1.5f && !skip; t += Time.deltaTime) { float a = Mathf.SmoothStep(0, 180, t / 1.5f) * Mathf.Deg2Rad; me.Facing = At(Mathf.Sin(a), 0, Mathf.Cos(a)); yield return null; } me.Facing = Vector3.back; yield return Pause(.9f);
+        // Slowly, with both hands on the arms of it.
+        Shot(In_(-2.1f, 1.5f, 3.6f), In_(0, 1.35f, 6.3f), In_(-1.7f, 1.35f, 3.4f), In_(0, 1.3f, 6.4f), 3.6f); yield return Pause(.35f); me.SitTime = 1.35f; me.Act("sitdown", 1.6f, true); for (float t = 0; t < 1.35f && !skip; t += Time.deltaTime) { me.transform.position = In_(0, .46f, Mathf.Lerp(5.95f, 6.5f, Mathf.SmoothStep(0, 1, t / 1.35f))); yield return null; }
+        me.transform.position = In_(0, .46f, 6.5f); me.Facing = Vector3.back; Sfx.Play("stomp", .7f); Fx.Shake = .3f; Fx.Burst(In_(0, .9f, 6.1f), 14, 1.6f, Palette.GoldLight, Palette.PathDark); yield return Pause(.9f);
+        // The hand closes on the arm of the throne.
+        Shot(In_(-1.35f, 1.55f, 5), In_(-.55f, 1.2f, 6.25f), In_(-1.2f, 1.45f, 5.1f), In_(-.5f, 1.22f, 6.25f), 3); zoom = 36; yield return Pause(1.7f);
+        foreach (var b in crowd) b.Act("bowed", 2, true); Shot(In_(0, .9f, .4f), In_(0, 1.9f, 6.5f), In_(0, 1.25f, 2.6f), In_(0, 2.1f, 6.5f), 6); Sfx.Play("hour"); Fx.Burst(In_(0, 3.4f, 6.6f), 80, 5, Palette.Gold, Palette.GoldLight, Palette.Rose); Hud.I.Card("THE EVENING THRONE", ""); yield return Pause(4); Hud.I.Card("", "");
+        Shot(In_(.8f, 1.85f, 4.5f), In_(0, 1.72f, 6.5f), In_(.45f, 1.85f, 4.7f), In_(0, 1.74f, 6.5f), 5); zoom = 38; yield return Line("", "It fits. That is the worst thing about it."); Shot(In_(0, 2, -10), In_(0, 2.6f, 6), In_(0, 2.4f, -5), In_(0, 2.6f, 6), 7); yield return Line("", "Outside, on time, the sun begins to set."); foreach (var b in crowd) b.Act("wave", 2.4f, false, true); me.SitTime = .02f;
     }
     void Court() { elder = Person("father", Hall + new Vector2(2.6f, 3.4f)); mason = Person("weaver", Table + new Vector2(-1.1f, .6f)); mason.Facing = At(1, 0, -.4f); people.Add(new() { Name = "THE OLD KING", Body = elder, At = Hall + new Vector2(2.6f, 3.4f), Speak = () => Talk("THE OLD KING", Advice[Mathf.Min(Today, 6) - 1]) }); people.Add(new() { Name = "WREN", Body = mason, At = Table, Speak = Works }); people.RemoveAll(n => n.Name == "PIP"); Castlefolk(); people.Add(new() { Name = "PIP", Body = child, At = Hall + new Vector2(2.4f, 2.2f), Speak = () => Talk("PIP", Pips[Mathf.Min(Today, 6) - 1]) }); }
     static readonly string[] Advice = { "Sit down when they talk to you. I never did. It frightened them.", "Money is only a way of saying what you care about. I spent mine on a ladder to the sun.", "You are tired. Good. I was never tired. That should have worried somebody.", "I dreamed about it last night. The crown. It was asking if I was still using my head.", "Whatever is wearing it, it learned everything it knows from me. So: it will not know when to stop.", "I wore a crown so that I would not have to feel something. Be careful what that is for you." };
@@ -65,6 +76,7 @@ public partial class Game
             case Hour_.Night: if (wave == 0) { if ((p - World.Yard).magnitude < 6.5f) Scene(Alarm()); } else if (left == 0) { if (wave < 2 + (Today > 2 ? 1 : 0)) Raid(); else { wave = 0; hour = Hour_.Bed; goal = "Go back to the throne and rest"; Sfx.Tune("valley"); Sfx.Play("level"); Hud.I.Banner("THE GATE HELD", Palette.Gold); Gold += 5; } } else goal = $"Hold the castle  ({left} left)"; break;
             case Hour_.Bed: if (seat) { Hud.I.Prompt = "E  REST"; if (In.Use) Scene(Nightfall()); } break;
             case Hour_.Mask: case Hour_.Wards: case Hour_.Siege: Masked(p, left); break;
+            case Hour_.Trial: Trying(left); break;
             case Hour_.Last: if (!Guard && wave == 0 && (p - World.Dial).magnitude < 8.5f) Scene(Challenge()); else if (wave == 1 && left == 0 && !Guard) { wave = 2; Scene(Epilogue()); } break;
         }
     }
@@ -82,7 +94,7 @@ public partial class Game
     {
         var q = Pleas[Today - 1]; Scene(Hear()); IEnumerator Hear()
         {
-            Hud.I.Fade(); P.TakeLamp(); Settle(P.Figure, In_(0, .95f, 6.3f), Vector3.back); P.Figure.Act("sit", 1, true); Body b = q.Who == "THE OLD KING" ? elder : Guest(q.Figure, 0, -3, Vector3.forward); b.CastsShadow = Today != 3 || b != crowd[^1]; if (b == elder) Settle(b, In_(0, 0, -3), Vector3.forward); StartCoroutine(Walk(b, In_(0, 0, 1.6f), 1.8f));
+            Hud.I.Fade(); P.TakeLamp(); Settle(P.Figure, In_(0, .46f, 6.5f), Vector3.back); P.Figure.Act("sit", 1, true); Body b = q.Who == "THE OLD KING" ? elder : Guest(q.Figure, 0, -3, Vector3.forward); b.CastsShadow = Today != 3 || b != crowd[^1]; if (b == elder) Settle(b, In_(0, 0, -3), Vector3.forward); StartCoroutine(Walk(b, In_(0, 0, 1.6f), 1.8f));
             Shot(In_(2.6f, 2.6f, 8.2f), In_(0, 1, 0), In_(2, 2.3f, 7.8f), In_(0, 1, 1), 5); yield return Pause(2.2f); b.Facing = Vector3.forward; b.Chatty = true; CloseUp(b, .8f, 2.6f); yield return Line(q.Who, q.Text); Shot(In_(-1, 1.9f, -.1f), In_(.1f, 1.5f, 6), .3f); zoom = 40; yield return Pause(.4f); if (q.Ways[0].gold < -Gold) Gold = -q.Ways[0].gold; int pick = -1; Ask(q.Who, "What do you say?", new[] { (q.Ways[0].say, q.Ways[0].cost), (q.Ways[1].say, q.Ways[1].cost) }, false, i => pick = i); while (pick < 0) yield return null; Set(GameState.Scene); skip = false;
             var way = q.Ways[pick]; Gold = Mathf.Max(0, Gold + way.gold); Joy += way.joy; Folk += way.folk; if (Today == 3 && pick == 0) P.Edge++; if (Today == 4) { together = pick == 0; if (!together) { P.MaxHp += 40; P.Heal(999); } } CloseUp(b, -.7f, 2.4f); b.Act(way.joy > 0 ? "wave" : "bowed", 1.8f, way.joy <= 0); yield return Line("", way.then);
             Dismiss(); elder.Rest(); Settle(elder, In_(2.6f, 0, 3.4f), At(-1, 0, -.3f)); P.Figure.Rest(); P.transform.position = In_(0, 0, 3.6f); P.Look(Vector3.back); Yaw = 180; hour = Hour_.Works; Sun.Day = .42f; Hud.I.Fade(); Cut(); Set(GameState.Playing);
@@ -158,7 +170,7 @@ public partial class Game
     /// Knocked down during the reign: the valley picks you up, and the same trouble is still waiting.
     void PickUp()
     {
-        Hazard.Clear(); foreach (var o in Orbs.ToArray()) o.Pop(); foreach (var e in Enemies.ToArray()) if (e) Destroy(e.gameObject); Enemies.Clear(); Guard = null; Hud.I.Fade(); wave = 0; bool dial = hour is Hour_.Last or Hour_.Siege; P.Revive(dial ? Of(World.Dial, 0, 0, -6) : In_(0, 0, 1)); Yaw = 0; look = P.transform.position + Vector3.up; Set(GameState.Playing); if (dial) { if (hour == Hour_.Siege) March(); else Muster(); Sfx.Tune("boss"); } else if (hour == Hour_.Ride) Rideout(); else Sfx.Tune("valley");
+        Hazard.Clear(); foreach (var o in Orbs.ToArray()) o.Pop(); foreach (var e in Enemies.ToArray()) if (e) Destroy(e.gameObject); Enemies.Clear(); Guard = null; Hud.I.Fade(); wave = 0; bool dial = hour is Hour_.Last or Hour_.Siege; P.Revive(dial ? Of(World.Dial, 0, 0, -6) : In_(0, 0, 1)); Yaw = 0; look = P.transform.position + Vector3.up; Set(GameState.Playing); if (hour == Hour_.Trial) { P.transform.position = Of(World.Dial, 0, 0, -6); calmAt = Time.time + 3; goal = ""; } else if (dial) { if (hour == Hour_.Siege) March(); else Muster(); Sfx.Tune("boss"); } else if (hour == Hour_.Ride) Rideout(); else Sfx.Tune("valley");
     }
     [System.Serializable] class Saved_ { public int hero, today, gold, joy, folk, built, level, xp, arm, found, quests; public float hp; public int[] up, arms, forms; public bool together, discount; }
     public static bool Saved => PlayerPrefs.HasKey("reign");
@@ -166,7 +178,7 @@ public partial class Game
     void Keep()
     {
 #if !GNOMON_TEST
-        var forms = new List<int>(); foreach (var f in P.Forms) forms.Add(System.Array.IndexOf(ShadeForm.All, f)); PlayerPrefs.SetString("reign", JsonUtility.ToJson(new Saved_ { hero = Body.Hero, today = Today, gold = Gold, joy = Joy, folk = Folk, built = built, level = P.Level, xp = P.Xp, arm = P.Arm, hp = P.MaxHp, quests = QuestsDone, up = new[] { P.Taller, P.Darker, P.Brighter, P.Edge, P.Plate, P.Spring, P.Swift, P.Quick, P.Thirst }, arms = P.Arms.ToArray(), forms = forms.ToArray(), together = together, discount = discount })); PlayerPrefs.Save();
+        if (Practice) return; var forms = new List<int>(); foreach (var f in P.Forms) forms.Add(System.Array.IndexOf(ShadeForm.All, f)); PlayerPrefs.SetString("reign", JsonUtility.ToJson(new Saved_ { hero = Body.Hero, today = Today, gold = Gold, joy = Joy, folk = Folk, built = built, level = P.Level, xp = P.Xp, arm = P.Arm, hp = P.MaxHp, quests = QuestsDone, up = new[] { P.Taller, P.Darker, P.Brighter, P.Edge, P.Plate, P.Spring, P.Swift, P.Quick, P.Thirst }, arms = P.Arms.ToArray(), forms = forms.ToArray(), together = together, discount = discount })); PlayerPrefs.Save();
 #endif
     }
     public void Continue()
@@ -175,13 +187,29 @@ public partial class Game
         P.Level = s.level; P.Xp = s.xp; P.MaxHp = s.hp; P.Taller = s.up[0]; P.Darker = s.up[1]; P.Brighter = s.up[2]; P.Edge = s.up[3]; P.Plate = s.up[4]; P.Spring = s.up[5]; P.Swift = s.up[6]; P.Quick = s.up[7]; P.Thirst = s.up[8]; foreach (int f in s.forms) if (f > 0 && !P.Forms.Contains(ShadeForm.All[f])) P.Learn(f); foreach (int a in s.arms) if (a > 0) P.Take(a); P.Equip(s.arm); Today = s.today; Gold = s.gold; Joy = s.joy; Folk = s.folk; together = s.together; discount = s.discount; QuestsDone = s.quests; for (int i = 0; i < 5; i++) if ((s.built & 1 << i) != 0) Built(i, false);
         Dawn(false); P.transform.position = In_(0, 0, 1.4f); P.Look(Vector3.forward); Yaw = 0; pitch = 12; look = P.transform.position + Vector3.up; Hud.I.Fade(); Set(GameState.Playing); Hud.I.Banner("THE REIGN GOES ON", Palette.Gold);
     }
+    /// Practice from the main menu: everything unlocked, and nothing here touches the saved reign.
+    public bool Practice { get; private set; }
+    public void TryStory() { Practice = straight = true; Sfx.Play("hour"); P.Level = 5; P.Darker = 2; P.Edge += 2; P.Learn(1); Reach(); Crowned = false; Today = 1; Hud.I.Fade(); P.transform.position = Of(World.Dial, 0, 0, -6); Scene(Coronation()); }
+    public void Try(bool boss)
+    {
+        Practice = true; Sfx.Play("hour"); P.Level = 9; P.MaxHp = 260; P.Edge += 4; P.Plate += 2; P.Darker += 2; for (int i = 1; i < Weapon.All.Length; i++) P.Take(i); Reach(); Body.Regal = 0; P.Dress(boss ? 3 : 2); P.Equip(4); P.Heal(999); Today = 6; built = 31; Joy = 14; Folk = 101; Crowds(false); Sun.Held = true; Sun.Day = .3f; Sun.Snap(); Hud.I.Fade(); Yaw = 0; pitch = 14;
+        P.transform.position = Of(World.Dial, 0, 0, -6); P.Look(Vector3.forward); look = P.transform.position + Vector3.up; wave = 0; calmAt = Time.time + 9; if (boss) { hour = Hour_.Siege; Fed = 2; for (int i = 0; i < 3; i++) Lit(i); Scene(SheComes()); return; }
+        hour = Hour_.Trial; Set(GameState.Playing); Sfx.Tune("boss"); Hud.I.Banner("SKYCLEAVER", Palette.Gold);
+    }
+    /// Endless rounds in the plaza, a little harder each time.
+    void Trying(int left)
+    {
+        if (left > 0) { goal = $"Round {wave}  ({left} left)  G throw  H plant  C storm  B road"; calmAt = Time.time + 4; return; }
+        goal = "G throw  H plant  C storm  B road"; if (Time.time < calmAt) return; wave++; P.Heal(80); Hud.I.Banner("ROUND " + wave, Palette.Rose); int n = Mathf.Min(3 + wave, 9);
+        for (int i = 0; i < n; i++) { float a = i * Mathf.PI * 2 / n; var at = World.Dial + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 6.5f; var e = i % 4 == 3 ? Enemy.Spawn(Kind.Hound, at, 20) : i % 4 == 1 ? Enemy.Spawn(Kind.Wisp, at, 20, "knight", 90 + wave * 12) : Enemy.Spawn(Kind.Wisp, at, 20); e.Rouse(); } if (wave % 3 == 0) Enemy.Spawn(Kind.Stag, World.Dial + new Vector2(0, 6), 20).Rouse();
+    }
     /// Sets the valley up as it is after the first chapter.
     void Reach() { Met = true; for (int i = 0; i < 3; i++) Hours[i] = true; HourCount = 3; World.I.OpenGate(); World.Wind = true; foreach (var e in Enemies.ToArray()) if (e) Destroy(e.gameObject); Enemies.Clear(); Quiet(); World.I.Rise(); World.I.Stand(); World.I.Market(); Court(); Settle(child, In_(2.4f, 0, 2.2f), At(-1, 0, -.4f)); Q("iron").State = 2; Crowned = true; }
 #if GNOMON_TEST
     /// For the test player: where the ruler is needed next.
     public Vector3? Duty => !Crowned ? null : hour switch { Hour_.Court or Hour_.Bed => In_(0, 0, 3.5f), Hour_.Works => Of(Table, .3f, 0, -.5f), Hour_.Night => wave == 0 ? Of(World.Yard, 0, 0, 0) : null, Hour_.Mask => new Vector3(30, 0, 121.4f), Hour_.Wards => wave == 0 ? NextWard : null, Hour_.Siege => wave == 0 ? Of(World.Dial, 0, 0, -1) : null, Hour_.Last => Of(World.Dial, 0, 0, -3), _ => null };
     public string Ledger => Crowned ? $" DAY {Today} {hour} gold {Gold} joy {Joy} folk {Folk} built {built} wave {wave}" : ""; /// Holds the camera still somewhere, for pictures.
-    public void Frame(Vector3 at, Vector3 to, float lens) { filming = true; Shot(at, to, 0); zoom = lens; } public void Sit() { P.Figure.transform.position = In_(0, .95f, 6.3f); P.Figure.Facing = Vector3.back; P.Figure.Act("sit", 1, true); }
+    public void Frame(Vector3 at, Vector3 to, float lens) { filming = true; Shot(at, to, 0); zoom = lens; } public void Sit() { P.Figure.transform.position = In_(0, .46f, 6.5f); P.Figure.Facing = Vector3.back; P.Figure.Act("sit", 1, true); }
     public void Stage(string s) { if (s == "forge") { Scene(Forging()); return; } P.Level = 9; P.MaxHp = 260; P.Heal(999); P.Edge += 4; P.Plate += 2; P.Darker += 2; P.Take(4); P.Take(5); Reach(); P.Dress(2); Today = 6; built = 31; Joy = 14; Folk = 101; if (s == "show") { hour = Hour_.Court; Quiet(); Set(GameState.Playing); return; } if (s == "mask") { Scene(Envoy()); return; } P.Dress(3); hour = Hour_.Siege; Fed = 2; for (int i = 0; i < 3; i++) Lit(i); Set(GameState.Playing); P.transform.position = Of(World.Dial, 0, 0, 7.6f); } public void Ascend() { Rush(); P.Take(4); P.Take(5); Scene(Coronation()); }
 #endif
 

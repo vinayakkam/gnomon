@@ -22,8 +22,12 @@ public partial class Body
         // Scenes.
         ["kneel"] = new[] { K(0, 34, 0, -44, 0, 6, -16, -30, -6, -40, 80, .4f, 26) },
         ["bowed"] = new[] { K(0, 24, 0, -34, 0, 8, -40, -34, -8, -40, 80, .4f, 16) },
-        ["sit"] = new[] { K(0, 10, 0, -70, 0, 14, -50, -70, -14, -50, 0, .5f, -4) },
+        ["sit"] = new[] { K(0, -4, 0, -24, 0, 17, -62, -24, -17, -62, 0, 0, 3) },
+        ["sitdown"] = new[] { K(0, 2, 0, -4, 0, 10, -14, -4, -10, -14, 0, 0, 4), K(.5f, 30, 0, 4, 0, 24, -46, 4, -24, -46, 0, 0, 8), K(.82f, 4, 0, -20, 0, 20, -58, -20, -20, -58, 0, 0, 6), K(1, -4, 0, -24, 0, 17, -62, -24, -17, -62, 0, 0, 3) },
         ["sitting"] = new[] { K(0, 14, 0, -52, 0, 4, -46, -52, -4, -46, 0, .6f, -14) },
+        ["brace"] = new[] { K(0, -10, 0, -158, 0, 8, -6, 12, -34, -14, 74, -.02f, -24), K(.45f, 30, 0, -70, 0, 30, -80, 20, -34, -50, 60, .3f, -8), K(1, 26, 0, -60, 0, 34, -84, 26, -38, -56, 60, .34f, -26) },
+        ["soar"] = new[] { K(0, -8, 6, -168, 0, 10, -6, 26, -22, -12, 8, 0, -46), K(.5f, -11, 2, -172, 0, 7, -10, 32, -28, -18, 4, 0, -50), K(1, -8, 6, -168, 0, 10, -6, 26, -22, -12, 8, 0, -46) },
+        ["touchdown"] = new[] { K(0, 10, 0, -150, 0, 16, -30, 40, -60, -20, 40, .12f, 10), K(.18f, 48, -10, -40, 0, 26, -20, 58, -66, -16, 86, .52f, 30), K(.5f, 40, -6, -36, 0, 20, -24, 46, -50, -20, 84, .46f, 28), K(1, 34, 0, -34, 0, 16, -26, 36, -40, -24, 82, .42f, -6) },
         ["float"] = new[] { K(0, 0, 0, -6, 0, 20, -10, -6, -20, -10, 0, 0, 0), K(.3f, -16, 0, 6, 0, 66, -16, 6, -66, -16, 0, 0, -26), K(.65f, -20, 0, 10, 0, 74, -20, 10, -74, -20, 0, 0, -32), K(1, -16, 0, 6, 0, 66, -16, 6, -66, -16, 0, 0, -26) },
         ["helm"] = new[] { K(0, 8, 0, -30, 0, 8, -40, -30, -8, -40, 0, .03f, 6), K(.22f, 14, 0, -112, -26, 6, -112, -112, -6, -112, 0, .08f, 18), K(.4f, -6, 5, -124, -26, 10, -104, -124, -10, -104, 0, .02f, -20), K(.55f, 16, -5, -110, -26, 6, -114, -110, -6, -114, 0, .1f, 20), K(.75f, -8, 4, -126, -26, 10, -102, -126, -10, -102, 0, .02f, -22), K(1, 22, 0, -20, 0, 6, -24, -20, -6, -24, 0, .12f, 26) },
         ["hail"] = new[] { K(0, 4, 0, -20, 0, 10, -14, -10, -12, -20, 40, .02f, 0), K(.4f, -10, 0, -158, 0, 8, -6, 12, -34, -14, 74, -.02f, -24), K(1, -10, 0, -160, 0, 8, -6, 12, -34, -14, 74, -.02f, -24) },
@@ -37,6 +41,8 @@ public partial class Body
     string move; float moveAt, moveLen, moveIn; bool moveLoop; readonly float[] pose = new float[13], from = new float[13]; float mixed;
     /// Plays a move over so many seconds. A move with hold stays in its last pose until the next one.
     public void Act(string name, float seconds, bool hold = false, bool loop = false) { System.Array.Copy(pose, from, 13); moveIn = 0; move = name; moveAt = 0; moveLen = Mathf.Max(.01f, seconds); moveHold = hold; moveLoop = loop; }
+    /// How long it takes to go from standing to sitting. Scenes that begin on a chair leave it short.
+    public float SitTime = .02f; float seat; bool OnChair => move is "sit" or "sitdown";
     bool moveHold; public void Rest() => move = null; public string Move => move;
 
     /// Works out this frame's pose and how strongly it covers the walking. Returns that strength.

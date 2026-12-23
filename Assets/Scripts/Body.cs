@@ -19,7 +19,7 @@ public partial class Body : MonoBehaviour
     public bool Away;
     public Transform Joint(string n) => j.TryGetValue(n, out var t) ? t : null;
     /// A loose copy of everything that hangs on one joint, for armour that is not being worn yet.
-    public GameObject Piece(string n) { var g = new GameObject("plate " + n); foreach (Transform t in j[n]) if (t.GetComponent<MeshRenderer>()) Instantiate(t.gameObject, g.transform, false); g.transform.localScale = j[n].lossyScale; return g; }
+    public GameObject Piece(string n, string only = null) { var g = new GameObject("plate " + n); foreach (Transform t in j[n]) if (t.GetComponent<MeshRenderer>() && (only == null || t.name == only)) Instantiate(t.gameObject, g.transform, false); g.transform.localScale = j[n].lossyScale; return g; }
     /// Makes a figure bigger or smaller than its kind usually is.
     public void Grow(float k) { size *= k; Height *= k; }
 
@@ -46,7 +46,8 @@ public partial class Body : MonoBehaviour
     public float Glow { set { for (int i = 0; i < mats.Count; i++) mats[i].SetFloat("_Glow", baseGlow[i] + value); } }
     public bool CastsShadow { set { foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = value ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; } }
     public bool Visible { set => root.gameObject.SetActive(value); }
-    public void HoldLamp(bool on) { if (j.TryGetValue("lamp", out var l)) l.gameObject.SetActive(on); }
+    /// A ruler carries no lantern: the light is in the armour.
+    public void HoldLamp(bool on) { if (kind == "gnomon" && Regal >= 2) on = false; if (j.TryGetValue("lamp", out var l)) l.gameObject.SetActive(on); }
     /// For the shadow only: which way it falls, how long it is and how wide.
     public void Cast(Vector3 feet, Vector3 dir, float length, float width, Color c) { foreach (var m in mats) { m.SetVector("_Base", new(feet.x, feet.y, feet.z, width)); m.SetVector("_Cast", new(dir.x, 0, dir.z, length / Height)); m.SetColor("_Tint", c); } }
 
@@ -84,13 +85,13 @@ public partial class Body : MonoBehaviour
     {
         if (Follow) { Copy(Follow); return; }
         var g = Game.I ? Game.I.State : GameState.Playing; float dt = dead >= 0 || g == GameState.Talking ? Mathf.Min(.05f, Time.unscaledDeltaTime) : Fx.Stopped ? 0 : Mathf.Min(.05f, Time.deltaTime); clock += dt; float T = clock + phaseSeed;
-        flash -= Time.unscaledDeltaTime; if (!shade) foreach (var m in mats) m.SetColor("_Flash", flashCol.A(flash > 0 ? .55f : 0)); if (dt <= 0) return;
+        flash -= Time.unscaledDeltaTime; if (!shade) foreach (var m in mats) m.SetColor("_Flash", flashCol.A(flash > 0 ? .55f * flashCol.a : 0)); if (dt <= 0) return;
         Squash = Vector2.Lerp(Squash, Vector2.one, 1 - Mathf.Exp(-14 * dt)); if (Strike > .98f && !swinging) { swinging = true; hitSide = !hitSide; } Strike = Mathf.MoveTowards(Strike, 0, dt / SwingTime); if (Strike < .6f) swinging = false;
 
         // How is the body really moving? Everything below follows from this.
         var pos = transform.position; if (!placed) { last = pos; placed = true; } var now = Vector3.ClampMagnitude((pos - last) / dt, 14); now.y = 0; last = pos; var old = vel; vel = Vector3.Lerp(vel, now, 1 - Mathf.Exp(-16 * dt)); lean = Vector3.Lerp(lean, Vector3.ClampMagnitude((vel - old) / dt, 30), 1 - Mathf.Exp(-9 * dt));
         if (Facing.sqrMagnitude > .01f && dead < 0) yaw = Mathf.SmoothDampAngle(yaw, Mathf.Atan2(Facing.x, Facing.z) * Mathf.Rad2Deg, ref turn, kind == "king" ? .16f : .075f, 1400, dt);
-        var inv = Quaternion.Euler(0, -yaw, 0); Vector3 lv = inv * vel / size, la = inv * lean; float v = Mathf.Min(6.5f, lv.magnitude), run = Mathf.InverseLerp(1.2f, 4.2f, v); gait = Mathf.MoveTowards(gait, v > .25f ? 1 : 0, dt * 6);
+        var inv = Quaternion.Euler(0, -yaw, 0); Vector3 lv = inv * vel / size, la = inv * lean; float v = Mathf.Min(6.5f, lv.magnitude), run = Mathf.InverseLerp(1.2f, 4.2f, v); seat = Mathf.MoveTowards(seat, OnChair ? 1 : 0, dt / Mathf.Max(.02f, SitTime)); gait = Mathf.MoveTowards(gait, v > .25f && !OnChair ? 1 : 0, dt * 6);
         float hx = Sp("hitX").To(0, 190, 15, dt), hz = Sp("hitZ").To(0, 190, 15, dt), hh = Sp("hitHead").To(0, 150, 11, dt), pitch = Lean + hx * .5f + Mathf.Clamp(la.z * .5f, -9, 11), bank = hz * .5f - Mathf.Clamp(la.x * .55f + turn * .006f * v, -13, 13), sink = 0;
         if (dead >= 0) Fall(dt, ref pitch, ref bank, ref sink);
         Rolling = Mathf.MoveTowards(Rolling, 0, dt / .4f); Flinch = Mathf.MoveTowards(Flinch, 0, dt / .45f); float spin = kind == "gnomon" && Strike > 0 && style == 3 ? Key(1 - Strike, (0, -30), (.14f, -62), (.62f, 340), (.8f, 366), (1, 360)) : 0;
@@ -116,13 +117,14 @@ public partial class Body : MonoBehaviour
         bool me = kind == "gnomon"; if (me) hitSide = style != 1; float ball = Mathf.Sin(Mathf.Clamp01(1 - Rolling) * Mathf.PI) * (Rolling > 0 ? 1 : 0), side2 = style == 1 ? -1 : 1;
         float twist = hit ? me ? style switch { 2 => Key(at, (0, 6), (.2f, 22), (.42f, -16), (.62f, -12), (1, 0)), 4 => Key(at, (0, 20), (.2f, 52), (.38f, -34), (.62f, -30), (1, 0)), 3 => Key(at, (0, 20), (.14f, 34), (.6f, -26), (1, 0)), _ => Key(at, (0, 18), (.18f, 56), (.42f, -58), (.62f, -52), (1, 0)) * side2 } : Key(at, (0, -20), (.1f, -42), (.32f, 46), (.55f, 38), (1, 0)) * side : 0, bow = hit ? me && style != 2 ? Key(at, (0, 0), (.18f, -5), (.4f, 14), (.62f, 11), (1, 0)) : Key(at, (0, -6), (.2f, -20), (.4f, 34), (.62f, 27), (1, 0)) : 0, arm = hit ? Key(at, (0, -60), (.1f, -150), (.3f, -34), (.48f, 18), (1, 0)) : 0, step = hit ? Key(at, (0, 0), (.28f, 1), (.6f, .9f), (1, 0)) : 0;
         twist -= Windup * 38; bow -= Windup * 13;
-        float over = Posed(dt), drop = pose[11] * over + .035f + gait * Mathf.Lerp(.02f, .075f, run) + step * .07f + Windup * .07f + (dash ? .18f : 0) + ball * .3f + Flinch * .09f + (hit && me && style == 2 ? Key(at, (0, 0), (.2f, -.03f), (.42f, .15f), (.7f, .12f), (1, 0)) : 0) + Sp("land").To(0, 160, 16, dt), bounce = gait * Mathf.Cos(phase * Mathf.PI * 4 + Mathf.Lerp(2.6f, .5f, run)) * Mathf.Lerp(.018f, -.045f, run); float hipY = .93f - drop + bounce - breathe * .004f, hipX = gait * s * .025f + sway * .022f;
+        float over = Posed(dt), sat = Ease(seat), ground = move == "sitting" ? over : 0, drop = pose[11] * over + .035f + sat * .395f + gait * Mathf.Lerp(.02f, .075f, run) + step * .07f + Windup * .07f + (dash ? .18f : 0) + ball * .3f + Flinch * .09f + (hit && me && style == 2 ? Key(at, (0, 0), (.2f, -.03f), (.42f, .15f), (.7f, .12f), (1, 0)) : 0) + Sp("land").To(0, 160, 16, dt), bounce = gait * Mathf.Cos(phase * Mathf.PI * 4 + Mathf.Lerp(2.6f, .5f, run)) * Mathf.Lerp(.018f, -.045f, run); float hipY = .93f - drop + bounce - breathe * .004f, hipX = gait * s * .025f + sway * .022f;
         j["hips"].localPosition = V(hipX, hipY, 0); Rot("hips", 0, gait * -c * Mathf.Lerp(6, 11, run) + twist * .3f, gait * s * 3 + sway * 2);
         var dir = v > .1f ? lv / Mathf.Max(lv.magnitude, .01f) : Vector3.forward; int down = 0;
         foreach (int f in new[] { -1, 1 })
         {
             string e = f < 0 ? "L" : "R"; var (z, y, fp) = Stride(phase + (f > 0 ? .5f : 0), duty, len, lift); if (Mathf.Repeat(phase + (f > 0 ? .5f : 0), 1) < duty) down |= f < 0 ? 1 : 2; bool front = f == (hitSide ? 1 : -1); float rest = (front ? .05f : -.05f) + step * (front ? .34f : -.3f) + Windup * (f < 0 ? .2f : -.2f), pz = Mathf.Lerp(rest, z * dir.z, gait), px = Mathf.Lerp(f * .035f, z * dir.x, gait), py = y * gait; if (dash) { pz = f < 0 ? .42f : -.52f; py = f < 0 ? .16f : .2f; fp = f < 0 ? -10 : 50; }
             if (ball > .05f) { pz = Mathf.Lerp(pz, .3f, ball); py = Mathf.Lerp(py, .34f, ball); } if (Flinch > 0) pz -= Flinch * (f < 0 ? .3f : -.08f);
+            pz = Mathf.Lerp(Mathf.Lerp(pz, .43f, sat), .56f, ground); px = Mathf.Lerp(px, f * .1f, Mathf.Max(sat, ground));
             Leg(e, .42f, .42f, V(px - hipX, .055f + py - (hipY - .04f), pz), 1, fp * gait + (step > .2f && !front ? step * 22 : 0));
         }
         if ((down & ~planted) != 0 && gait > .8f && v > 1) { Step?.Invoke(); if (kind == "king") { Fx.Shake = Mathf.Max(Fx.Shake, .07f); Sfx.Play("stomp", .5f); } } planted = down;

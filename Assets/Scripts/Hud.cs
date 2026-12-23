@@ -34,12 +34,12 @@ public class Hud : MonoBehaviour
 {
     const int UW = 480, UH = 270;
     public static Hud I; public string Prompt = ""; public bool EndReady { get; private set; }
-    RectTransform root, low, play, title, talk, level, pause, end; Image fade;
+    RectTransform root, low, play, title, talk, level, pause, end, film, choose; Image fade, stagger, barTop, barLow, tint; PixelText filmWho, filmWhat, cardBig, cardSmall, shoutWho, shoutWhat, again; readonly Image[] doors = new Image[2]; float cardAt = -99, shoutAt = -99, bars;
     Image hp, xp, reach, power, bossHp, sunDot; PixelText hpT, lvT, form, src, obj, prompt, sayWho, sayWhat, banner, press, endBig, endSmall, endStats, musicT, sfxT, resumeT, restartT, quitT, hint;
     readonly Image[] hourPips = new Image[3]; GameObject bossBox; readonly PixelText[] cardName = new PixelText[3], cardText = new PixelText[3]; readonly Image[] cards = new Image[3];
     readonly List<(RectTransform r, Vector3 at, float born, PixelText t)> floats = new(); int[] offer; int pick, row; string sayFull = ""; float sayAt; GameState was = GameState.Title; float stateAt;
 
-    float EndDelay => Game.I.State == GameState.Won ? 2.6f : 1.7f;   // time to see the fall
+    float EndDelay => Game.I.State == GameState.Won ? .6f : 1.7f;   // time to see the fall
     static readonly (string n, string d)[] Upgrades = { ("TALLER", "Your shadow\nreaches 18%\nfurther."), ("DARKER", "Your shadow\nhits 22%\nharder."), ("HEARTIER", "+25 health,\nand heals 60\nnow."), ("BRIGHTER", "The lantern\nshines wider.\nHeals 25.") };
 
     static readonly Vector2 TL = new(0, 1), TC = new(.5f, 1), TR = new(1, 1), C = new(.5f, .5f), BL = new(0, 0), BC = new(.5f, 0), BR = new(1, 0);
@@ -60,7 +60,7 @@ public class Hud : MonoBehaviour
         sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new(UW, UH); sc.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         var g = new GameObject("Picture", typeof(RectTransform)); root = (RectTransform)g.transform; root.SetParent(transform, false); root.sizeDelta = new(UW, UH);
         var img = g.AddComponent<RawImage>(); img.texture = Game.I.Screen_; img.raycastTarget = false;
-        play = Group("Playing"); BuildPlay(); talk = Group("Talk"); BuildTalk(); level = Group("Level"); BuildLevel(); pause = Group("Pause"); BuildPause(); end = Group("End"); BuildEnd(); title = Group("Title"); BuildTitle();
+        play = Group("Playing"); BuildPlay(); talk = Group("Talk"); BuildTalk(); level = Group("Level"); BuildLevel(); pause = Group("Pause"); BuildPause(); end = Group("End"); BuildEnd(); film = Group("Film"); BuildFilm(); choose = Group("Choose"); BuildChoose(); title = Group("Title"); BuildTitle();
         fade = Box(root, C, Vector2.zero, new(UW, UH), Palette.Ink); Fade();
     }
 
@@ -82,8 +82,10 @@ public class Hud : MonoBehaviour
         src = PixelText.Make(low, BL, BL, new(8, 5), Palette.Gold);
         hint = PixelText.Make(play, BR, BR, new(-7, 5), Palette.Plaster.A(.85f)); hint.Set("CLICK strike  F lantern  SHIFT dash");
         prompt = PixelText.Make(play, C, C, new(0, 44), Palette.GoldLight); banner = PixelText.Make(play, C, C, new(0, 72), Palette.Gold, 2);
-        bossBox = new GameObject("Boss", typeof(RectTransform)); var b = (RectTransform)bossBox.transform; b.SetParent(play, false); b.anchorMin = b.anchorMax = b.pivot = BC; b.anchoredPosition = new(0, 24); b.sizeDelta = new(202, 20);
-        PixelText.Make(b, TC, BC, new(0, -8), Palette.Gold).Set("THE NOON KING"); bossHp = Bar(b, BL, Vector2.zero, 200, 6, Palette.Ember); bossBox.SetActive(false);
+        bossBox = new GameObject("Boss", typeof(RectTransform)); var b = (RectTransform)bossBox.transform; b.SetParent(play, false); b.anchorMin = b.anchorMax = b.pivot = BC; b.anchoredPosition = new(60, 12); b.sizeDelta = new(282, 30);
+        PixelText.Make(b, TC, BC, new(0, -9), Palette.Gold).Set("THE NOON KING"); Box(b, BL, new(-2, 7), new(286, 12), Palette.Gold.A(.9f)); bossHp = Bar(b, BL, new(0, 8), 280, 8, Palette.Ember); foreach (float f in new[] { .33f, .66f }) Box(b, BL, new(1 + 280 * f, 7), new(2, 12), Palette.GoldLight);
+        stagger = Bar(b, BL, new(40, 1), 200, 3, Palette.ShadeLight); bossBox.SetActive(false);
+        shoutWho = PixelText.Make(play, TC, TC, new(0, -66), Palette.Gold); shoutWhat = PixelText.Make(play, TC, TC, new(0, -78), Palette.Plaster);
     }
     static Vector2 Arc(float t) { float a = Mathf.PI * (1 - t); return new(Mathf.Cos(a) * 46, -34 + Mathf.Sin(a) * 24); }
 
@@ -111,8 +113,31 @@ public class Hud : MonoBehaviour
     void BuildEnd()
     {
         Box(end, C, Vector2.zero, new(UW, UH), Palette.Ink.A(.72f)); endBig = PixelText.Make(end, C, C, new(0, 45), Palette.Gold, 4); endSmall = PixelText.Make(end, C, C, new(0, 5), Palette.Plaster);
-        endStats = PixelText.Make(end, C, C, new(0, -22), Palette.CloakLight); PixelText.Make(end, C, C, new(0, -60), Palette.GoldLight).Set("SPACE  PLAY AGAIN"); end.gameObject.SetActive(false);
+        endStats = PixelText.Make(end, C, C, new(0, -22), Palette.CloakLight); again = PixelText.Make(end, C, C, new(0, -60), Palette.GoldLight); end.gameObject.SetActive(false);
     }
+    /// Black bars, captions and title cards for the scenes.
+    void BuildFilm()
+    {
+        tint = Box(film, C, Vector2.zero, new(UW, UH), new Color(.55f, .35f, .12f, .2f)); tint.enabled = false; barTop = Box(film, TC, new(0, 0), new(UW, 0), new Color(0, 0, 0, 1)); barLow = Box(film, BC, new(0, 0), new(UW, 0), new Color(0, 0, 0, 1));
+        filmWho = PixelText.Make(film, BC, BC, new(0, 32), Palette.Gold); filmWhat = PixelText.Make(film, BC, TC, new(0, 29), Palette.Plaster); cardBig = PixelText.Make(film, C, C, new(0, 46), Palette.Gold, 3); cardSmall = PixelText.Make(film, C, C, new(0, 24), Palette.Plaster);
+        PixelText.Make(film, TR, TR, new(-6, -6), Palette.Plaster.A(.5f)).Set("E next   ESC skip");
+    }
+    void BuildChoose()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            var p = Panel(choose, C, new(i == 0 ? -92 : 92, -30), new(168, 72), Palette.Gold); doors[i] = p.transform.parent.GetComponent<Image>(); PixelText.Make(p.transform, TC, TC, new(0, -10), i == 0 ? Palette.ShadeLight : Palette.Gold).Set(i == 0 ? "LET THE SUN SET" : "KEEP THE NOON");
+            PixelText.Make(p.transform, TC, TC, new(0, -28), Palette.Plaster).Set(i == 0 ? "Put the hand back.\nWhatever comes after\nnoon, let it come." : "Give him the hand.\nShe will be eight,\nand safe, for ever.");
+        }
+        PixelText.Make(choose, C, C, new(0, -78), Palette.Plaster.A(.8f)).Set("LEFT / RIGHT to choose, SPACE to do it"); choose.gameObject.SetActive(false);
+    }
+    public void Offer() { pick = 0; stateAt = Time.unscaledTime; }
+    public void Caption(string who, string what) { filmWho.Set(who); sayFull = PixelText.Wrap(what, 66); sayAt = Time.unscaledTime; filmWhat.Set(""); filmWhat.Col = who == "" ? Palette.GoldLight : Palette.Plaster; }
+    public void Card(string big, string small) { cardBig.Set(big); cardSmall.Set(small); cardAt = Time.unscaledTime; }
+    public void Tinted(bool on) => tint.enabled = on;
+    /// Something said in the middle of a fight, without stopping it.
+    public void Shout(string who, string what) { shoutWho.Set(who); shoutWhat.Set(what); shoutAt = Time.unscaledTime; }
+
     void BuildTitle()
     {
         Box(title, C, new(0, 34), new(UW, 74), Palette.Ink.A(.62f)); PixelText.Make(title, C, C, new(3, 42), Palette.Gold, 7).Set("GNOMON"); PixelText.Make(title, C, C, new(0, 8), Palette.Plaster).Set("your shadow is your weapon");
@@ -127,7 +152,7 @@ public class Hud : MonoBehaviour
         if (!I) return; var t = PixelText.Make(I.play, BL, C, Vector2.zero, c); t.Set(s); I.floats.Add(((RectTransform)t.transform, at + Random.insideUnitSphere * .25f, Time.unscaledTime, t));
     }
     public void Say(string who, string what) { talk.gameObject.SetActive(who != null); if (who == null) return; sayWho.Set(who); sayFull = PixelText.Wrap(what, 62); sayAt = Time.unscaledTime; }
-    public void Banner(string s, Color c) { StopCoroutine(nameof(BannerRun)); banner.Col = c; banner.Set(s); StartCoroutine(nameof(BannerRun)); }
+    public void Banner(string s, Color c) { if (!play.gameObject.activeInHierarchy) play.gameObject.SetActive(true); StopCoroutine(nameof(BannerRun)); banner.Col = c; banner.Set(s); StartCoroutine(nameof(BannerRun)); }
     IEnumerator BannerRun()
     {
         for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .35f) { float u = t - 1; banner.transform.localScale = Vector3.one * 2 * (1 + 2.7f * u * u * u + 1.7f * u * u); yield return null; }
@@ -145,15 +170,19 @@ public class Hud : MonoBehaviour
     {
         var g = Game.I; var p = g.P; var st = g.State; float now = Time.unscaledTime;
         if (st != was) { was = st; stateAt = now; EndReady = false; row = 0; if (st is GameState.Won or GameState.Lost) ShowEnd(); }
-        title.gameObject.SetActive(st == GameState.Title); play.gameObject.SetActive(st != GameState.Title); level.gameObject.SetActive(st == GameState.Leveling); pause.gameObject.SetActive(st == GameState.Paused); end.gameObject.SetActive((st is GameState.Won or GameState.Lost) && now - stateAt > EndDelay);
+        title.gameObject.SetActive(st == GameState.Title); bool scene = st is GameState.Scene or GameState.Choosing; play.gameObject.SetActive(st != GameState.Title && !scene && st != GameState.Won); choose.gameObject.SetActive(st == GameState.Choosing); level.gameObject.SetActive(st == GameState.Leveling); pause.gameObject.SetActive(st == GameState.Paused); end.gameObject.SetActive((st is GameState.Won or GameState.Lost) && now - stateAt > EndDelay);
         press.Col = Palette.GoldLight.A(.65f + .35f * Mathf.Sin(now * 4));
 
         hpT.Set($"HP {Mathf.CeilToInt(p.Hp)}/{p.MaxHp}"); lvT.Set("LV " + p.Level); Fill(hp, 90, p.Hp / p.MaxHp); Fill(xp, 90, p.Xp / (float)p.NextXp);
         Fill(reach, 60, p.Reach / 7); Fill(power, 60, p.Power * (1 + .22f * p.Darker) / 2.8f); form.Set("SHADOW OF " + (p.Form == 0 ? "SELF" : "THE " + p.Shade.Name)); src.Set("LIT BY " + p.Source);
         sunDot.rectTransform.anchoredPosition = Arc(g.Sun.Day); sunDot.color = g.Sun.Day > .8f && (int)(now * 4) % 2 == 0 ? Palette.Rose : Palette.Gold;
         for (int i = 0; i < 3; i++) hourPips[i].color = g.Hours[i] ? Palette.Gold : Palette.StoneDark;
-        obj.Set(g.Objective); prompt.Set(st == GameState.Playing ? Prompt : ""); hint.gameObject.SetActive(!g.Boss && g.HourCount < 2 && st != GameState.Talking); low.gameObject.SetActive(st != GameState.Talking);
-        bossBox.SetActive(g.Boss); if (g.Boss) Fill(bossHp, 200, g.Boss.Hp / g.Boss.MaxHp);
+        obj.Set(g.Objective); prompt.Set(st == GameState.Playing ? Prompt : ""); hint.gameObject.SetActive(!g.Boss && g.HourCount < 2 && st != GameState.Talking);
+        bossBox.SetActive(g.Boss); low.gameObject.SetActive(st != GameState.Talking); if (g.Boss) { Fill(bossHp, 280, g.Boss.Hp / g.Boss.MaxHp); Fill(stagger, 200, g.Boss.Brain.Stagger / 100); stagger.color = g.Boss.Brain.Open && (int)(now * 8) % 2 == 0 ? Palette.GoldLight : Palette.ShadeLight; }
+        // Scenes: the bars slide in, the caption types itself, the card fades.
+        bars = Mathf.MoveTowards(bars, scene ? 1 : 0, Time.unscaledDeltaTime * 3); film.gameObject.SetActive(bars > 0 && st != GameState.Won); float bh = Mathf.Round(46 * bars); barTop.rectTransform.sizeDelta = new(UW, Mathf.Round(bh * .6f)); barLow.rectTransform.sizeDelta = new(UW, bh);
+        if (scene) filmWhat.Set(sayFull[..Mathf.Clamp((int)((now - sayAt) * 48), 0, sayFull.Length)]); float ca = now - cardAt, cf = Mathf.Clamp01(ca * 2) * Mathf.Clamp01((3.4f - ca) * 1.5f); cardBig.Col = Palette.Gold.A(cf); cardSmall.Col = Palette.Plaster.A(cf);
+        float sf = Mathf.Clamp01((4 - now + shoutAt) * 2); shoutWho.Col = Palette.Gold.A(sf); shoutWhat.Col = Palette.Plaster.A(sf); if (st == GameState.Choosing && now - stateAt > .5f) Choose();
         if (talk.gameObject.activeSelf) sayWhat.Set(sayFull[..Mathf.Clamp((int)((now - sayAt) * 70), 0, sayFull.Length)]);
 
         for (int i = floats.Count - 1; i >= 0; i--)
@@ -163,6 +192,11 @@ public class Hud : MonoBehaviour
         }
         if (st == GameState.Leveling && now - stateAt > .35f) Level(); if (st == GameState.Paused) Pause();
         if (st is GameState.Won or GameState.Lost) { float t = Mathf.Clamp01((now - stateAt - EndDelay) / .4f), u = t - 1; endBig.transform.localScale = Vector3.one * 4 * (1 + 2.7f * u * u * u + 1.7f * u * u); EndReady = now - stateAt > EndDelay + .8f; }
+    }
+    void Choose()
+    {
+        if (In.Left && pick != 0) { pick = 0; Sfx.Play("click"); } if (In.Right && pick != 1) { pick = 1; Sfx.Play("click"); } if (In.Num(0)) pick = 0; if (In.Num(1)) pick = 1;
+        for (int i = 0; i < 2; i++) { doors[i].color = i == pick ? Palette.Gold : Palette.StoneDark; doors[i].rectTransform.anchoredPosition = new(i == 0 ? -92 : 92, i == pick ? -26 : -30); } if (In.Attack || In.Use) Game.I.ChooseEnding(pick);
     }
     void Level()
     {
@@ -183,6 +217,6 @@ public class Hud : MonoBehaviour
     }
     void ShowEnd()
     {
-        var g = Game.I; bool won = g.State == GameState.Won; endBig.Set(won ? "DAYLIGHT" : "DARKNESS"); endBig.Col = won ? Palette.Gold : Palette.Rose; endSmall.Set(g.EndText); endStats.Set($"LEVEL {g.P.Level}   HOURS {g.HourCount}/3   HOLLOWS {g.Kills}");
+        var g = Game.I; bool won = g.State == GameState.Won; endBig.Set(g.EndTitle); again.Set(g.CanRetry ? "SPACE  STAND UP AGAIN" : "SPACE  PLAY AGAIN"); endBig.Col = won ? Palette.Gold : Palette.Rose; endSmall.Set(g.EndText); endStats.Set($"LEVEL {g.P.Level}   HOURS {g.HourCount}/3   HOLLOWS {g.Kills}   FALLS {g.Falls}");
     }
 }

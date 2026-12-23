@@ -109,7 +109,7 @@ public class Hud : MonoBehaviour
         Box(pause, C, Vector2.zero, new(UW, UH), Palette.Ink.A(.86f)); PixelText.Make(pause, C, C, new(-125, 112), Palette.Gold, 2).Set("PAUSED"); PixelText T(float y) => PixelText.Make(pause, C, C, new(-125, y), Palette.Plaster);
         resumeT = T(88); musicT = T(76); sfxT = T(64); restartT = T(52); quitT = T(40); PixelText.Make(pause, C, new(0, .5f), new(-226, 20), Palette.Gold).Set("THINGS TO DO"); for (int i = 0; i < notes.Length; i++) notes[i] = PixelText.Make(pause, C, new(0, .5f), new(-226, 6 - i * 11), Palette.Plaster);
         Box(pause, C, new(118, 24), new(188, 160), Palette.Gold.A(.8f)); Box(pause, C, new(118, 24), new(186, 158), Palette.Ink); var mg = new GameObject("Map", typeof(RectTransform)); var mr = (RectTransform)mg.transform; mr.SetParent(pause, false); mr.anchoredPosition = new(118, 24); mr.sizeDelta = new(184, 156); map = mg.AddComponent<RawImage>(); map.raycastTarget = false; for (int i = 0; i < 60; i++) { var dot = Box(mr, BL, Vector2.zero, new(4, 4), Palette.Gold, C); dot.enabled = false; dots.Add(dot); } hereT = PixelText.Make(pause, C, C, new(118, 112), Palette.GoldLight); PixelText.Make(pause, C, C, new(118, -64), Palette.Plaster.A(.8f)).Set("GOLD you   GREEN friends\nVIOLET Hours   BLUE things to find");
-        PixelText.Make(pause, C, C, new(0, -114), Palette.Plaster.A(.75f)).Set("WASD move   MOUSE look   CLICK or SPACE strike   F lantern\nSHIFT roll   Q or 1-7 shadow   R weapon   C power   E talk"); pause.gameObject.SetActive(false);
+        PixelText.Make(pause, C, C, new(0, -114), Palette.Plaster.A(.75f)).Set("WASD move   MOUSE look   CLICK or SPACE strike   F lantern\nSHIFT roll   Q or 1-7 shadow   R weapon   C power   E talk\nThe axe:  G throw or call back   H plant   B sky road"); pause.gameObject.SetActive(false);
     }
     void BuildEnd()
     {
@@ -163,7 +163,7 @@ public class Hud : MonoBehaviour
         for (int i = 0; i < Ways; i++) { wayBox[i] = Box(court, C, new(0, 10 - i * 24), new(326, 22), Palette.Clear); waySay[i] = PixelText.Make(wayBox[i].transform, TL, TL, new(6, -1), Palette.GoldLight); wayInfo[i] = PixelText.Make(wayBox[i].transform, TL, TL, new(6, -11), Palette.Plaster.A(.8f)); } court.gameObject.SetActive(false);
     }
     /// Puts a question with up to six answers on the screen.
-    public void Ask(string who, string what, (string say, string info)[] list) { Filmed = was == GameState.Scene || film.gameObject.activeSelf; askWho.Set(who); askWhat.Set(what); ways = list.Length; pick = 0; for (int i = 0; i < Ways; i++) { wayBox[i].gameObject.SetActive(i < ways); if (i < ways) { waySay[i].Set(list[i].say); wayInfo[i].Set(list[i].info); } } }
+    public void Ask(string who, string what, (string say, string info)[] list) { Filmed = Game.I.Filming; askWho.Set(who); askWhat.Set(what); ways = list.Length; pick = 0; for (int i = 0; i < Ways; i++) { wayBox[i].gameObject.SetActive(i < ways); if (i < ways) { waySay[i].Set(list[i].say); wayInfo[i].Set(list[i].info); } } }
     void Decide() { if (In.Up) { pick = (pick + ways - 1) % ways; Sfx.Play("click"); } if (In.Down) { pick = (pick + 1) % ways; Sfx.Play("click"); } for (int i = 0; i < ways; i++) { if (In.Num(i)) pick = i; wayBox[i].color = i == pick ? Palette.Gold.A(.22f) : Palette.Clear; } if (Time.unscaledTime - stateAt > .25f && (In.Use || In.Attack)) Game.I.Answer(pick); }
 
     void BuildTitle()
@@ -240,9 +240,9 @@ public class Hud : MonoBehaviour
             var f = floats[i]; float t = (now - f.born) / .75f; if (t >= 1) { Destroy(f.r.gameObject); floats.RemoveAt(i); continue; }
             if (!f.r) { floats.RemoveAt(i); continue; } var v = g.Cam.WorldToViewportPoint(f.at + Vector3.up * (1 - (1 - t) * (1 - t)) * .9f); f.r.anchoredPosition = new(Mathf.Round(v.x * UW), Mathf.Round(v.y * UH)); f.t.Col = f.t.Col.A(v.z < 0 ? 0 : t > .7f ? (1 - t) / .3f : 1);
         }
-        shardT.Set($"SHARDS {g.Shards}"); lostT.Set(g.Boss || !g.Met ? "" : $"Lost shadows  {g.Found}/{Lost.All.Length}"); court.gameObject.SetActive(st == GameState.Deciding); if (st == GameState.Deciding) Decide(); if (now > questAt) { questAt = now + .25f; questT.Set(g.Boss || g.Guard ? "" : (g.Crowned ? $"DAY {g.Today}   GOLD {g.Gold}   JOY {g.Joy}   PEOPLE {g.Folk}\n" : "") + string.Join("\n", System.Linq.Enumerable.Take(g.Journal(false), 4))); } if (st == GameState.Trading && now - stateAt > .3f) Shop();
+        hint.Set(g.P.Arm == 4 || g.P.Planted ? "CLICK strike  C storm  G throw/call  H plant  B sky road  F lantern  R weapon" : g.P.Arms.Contains(4) ? "CLICK strike  C power  G call the axe  F lantern  SHIFT roll  R weapon" : "CLICK strike  C power  F lantern  SHIFT roll  R weapon  ESC map"); shardT.Set($"SHARDS {g.Shards}"); lostT.Set(g.Boss || !g.Met ? "" : $"Lost shadows  {g.Found}/{Lost.All.Length}"); court.gameObject.SetActive(st == GameState.Deciding); if (st == GameState.Deciding) Decide(); if (now > questAt) { questAt = now + .25f; questT.Set(g.Boss || g.Guard ? "" : (g.Crowned ? $"DAY {g.Today}   GOLD {g.Gold}   JOY {g.Joy}   PEOPLE {g.Folk}\n" : "") + string.Join("\n", System.Linq.Enumerable.Take(g.Journal(false), 4))); } if (st == GameState.Trading && now - stateAt > .3f) Shop();
         if (st == GameState.Leveling && now - stateAt > .35f) Level(); if (st == GameState.Paused) Pause();
-        if (st is GameState.Won or GameState.Lost) { float t = Mathf.Clamp01((now - stateAt - EndDelay) / .4f), u = t - 1; endBig.transform.localScale = Vector3.one * 4 * (1 + 2.7f * u * u * u + 1.7f * u * u); EndReady = now - stateAt > EndDelay + .8f; }
+        if (st is GameState.Won or GameState.Lost) { float t = Mathf.Clamp01((now - stateAt - EndDelay) / .4f), u = t - 1; endBig.transform.localScale = Vector3.one * (g.EndTitle.Length > 16 ? 3 : 4) * (1 + 2.7f * u * u * u + 1.7f * u * u); EndReady = now - stateAt > EndDelay + .8f; }
     }
     void Choose()
     {
@@ -259,7 +259,7 @@ public class Hud : MonoBehaviour
     float questAt; float mapAt = -1;
     void Map()
     {
-        if (mapAt == stateAt) return; mapAt = stateAt; var g = Game.I; if (!map.texture) map.texture = World.I.Chart(); hereT.Set(g.Here); int n = 0; void Dot(Vector3 p, Color c, float s) { if (n >= dots.Count) return; var d = dots[n++]; d.enabled = true; d.color = c; d.rectTransform.anchoredPosition = new(p.x * 2, p.z * 2); d.rectTransform.sizeDelta = new(s, s); }
+        if (mapAt == stateAt) return; mapAt = stateAt; var g = Game.I; map.texture = World.I.Chart(); float low = World.Risen && g.P.transform.position.z > 58 ? 54 : 0; map.uvRect = new(0, low / World.H, 1, 78f / World.H); hereT.Set(g.Here); int n = 0; void Dot(Vector3 p, Color c, float s) { if (n >= dots.Count || p.z < low || p.z > low + 78) return; var d = dots[n++]; d.enabled = true; d.color = c; d.rectTransform.anchoredPosition = new(p.x * 2, (p.z - low) * 2); d.rectTransform.sizeDelta = new(s, s); }
         for (int i = 0; i < 3; i++) if (!g.Hours[i]) { var l = g.Lairs[i]; Dot(new(l.At.x, 0, l.At.y), Palette.ShadeLight, 8); } if (g.HourCount == 3) Dot(new(World.Dial.x, 0, World.Dial.y), Palette.Rose, 9); foreach (var v in g.Friends) Dot(v, new Color(.4f, 1, .5f), 4);
         foreach (var t in Thing.Here) for (int i = 0; i < World.Places.Length; i++) if (g.Seen(i) && (new Vector2(t.transform.position.x, t.transform.position.z) - World.Places[i].c).magnitude < 9.5f) { Dot(t.transform.position, new Color(.45f, .8f, 1), 4); break; } Dot(g.P.transform.position, Palette.Gold, 7); while (n < dots.Count) dots[n++].enabled = false; int k = 0; foreach (var s in g.Journal(true)) if (k < notes.Length) notes[k++].Set(s); if (k == 0) notes[k++].Set("Talk to people. They all want something."); while (k < notes.Length) notes[k++].Set("");
     }

@@ -201,8 +201,8 @@ public partial class Game
     /// Endless rounds in the plaza, a little harder each time.
     void Trying(int left)
     {
-        if (left > 0) { goal = $"Round {wave}  ({left} left)  G throw  H plant  C storm  B road"; calmAt = Time.time + 4; return; }
-        goal = "G throw  H plant  C storm  B road"; if (Time.time < calmAt) return; wave++; P.Heal(80); Hud.I.Banner("ROUND " + wave, Palette.Rose); int n = Mathf.Min(3 + wave, 9);
+        if (left > 0) { goal = $"Round {wave}  ({left} left)  X blast  Z skyfall  T last storm"; calmAt = Time.time + 4; return; }
+        goal = "X blast  Z skyfall  T last storm  C storm  G throw"; if (Time.time < calmAt) return; wave++; P.Heal(80); Hud.I.Banner("ROUND " + wave, Palette.Rose); int n = Mathf.Min(3 + wave, 9);
         for (int i = 0; i < n; i++) { float a = i * Mathf.PI * 2 / n; var at = World.Dial + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 6.5f; var e = i % 4 == 3 ? Enemy.Spawn(Kind.Hound, at, 20) : i % 4 == 1 ? Enemy.Spawn(Kind.Wisp, at, 20, "knight", 90 + wave * 12) : Enemy.Spawn(Kind.Wisp, at, 20); e.Rouse(); } if (wave % 3 == 0) Enemy.Spawn(Kind.Stag, World.Dial + new Vector2(0, 6), 20).Rouse();
     }
     /// Sets the valley up as it is after the first chapter.

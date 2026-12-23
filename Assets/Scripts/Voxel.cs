@@ -87,15 +87,18 @@ public class Voxel
             var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var c = new List<Color>(); var t = new List<int>();
             foreach (var (i, e) in cells)
             {
-                if (e.m != mat) continue; float k = 1 + (Hash(i.x, i.y, i.z, seed) - .5f) * 2 * Vary, warm = (Hash(i.x, i.y, i.z, seed + 7) - .5f) * Vary * .5f; var col = new Color(Mathf.Clamp01(e.c.r * (k + warm)), Mathf.Clamp01(e.c.g * k), Mathf.Clamp01(e.c.b * (k - warm)), 1).linear;
+                if (e.m != mat) continue; Vector3 soft = Vector3.zero; bool asked = false; float k = 1 + (Hash(i.x, i.y, i.z, seed) - .5f) * 2 * Vary, warm = (Hash(i.x, i.y, i.z, seed + 7) - .5f) * Vary * .5f; var col = new Color(Mathf.Clamp01(e.c.r * (k + warm)), Mathf.Clamp01(e.c.g * k), Mathf.Clamp01(e.c.b * (k - warm)), 1).linear;
                 foreach (var d in Around)
                 {
-                    if (cells.ContainsKey(i + d)) continue; Vector3Int a = d.x != 0 ? new(0, 1, 0) : new(1, 0, 0), b = d.z != 0 ? new(0, 1, 0) : new(0, 0, 1); if (d.x != 0) b = new(0, 0, 1);
+                    if (cells.ContainsKey(i + d)) continue;
+                    // Blocks are lit by the shape they belong to, not each by itself, so thin edges do not flare up in lamplight.
+                    if (!asked) { asked = true; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { var o3 = new Vector3Int(x, y, z); if (x == 0 && y == 0 && z == 0) continue; var w3 = ((Vector3)o3).normalized; if (!cells.ContainsKey(i + o3)) soft += w3; if (!cells.ContainsKey(i + o3 * 2)) soft += w3; if (!cells.ContainsKey(i + o3 * 3)) soft += w3 * .7f; } if (soft.sqrMagnitude > .01f) soft.Normalize(); }
+                    var lit = mat == Mat.Glow ? (Vector3)d : ((Vector3)d * .42f + soft * .9f).normalized; if (Vector3.Dot(lit, d) < .12f) lit = (lit + (Vector3)d * (.12f - Vector3.Dot(lit, d))).normalized; Vector3Int a = d.x != 0 ? new(0, 1, 0) : new(1, 0, 0), b = d.z != 0 ? new(0, 1, 0) : new(0, 0, 1); if (d.x != 0) b = new(0, 0, 1);
                     int f = v.Count; Vector3 A = a, B = b; var q = new float[4];
                     for (int j = 0; j < 4; j++)
                     {
                         int x = j is 1 or 2 ? 1 : -1, y = j is 2 or 3 ? 1 : -1; bool s1 = cells.ContainsKey(i + d + a * x), s2 = cells.ContainsKey(i + d + b * y), s3 = cells.ContainsKey(i + d + a * x + b * y);
-                        q[j] = mat == Mat.Glow ? 1 : Crease[s1 && s2 ? 0 : 3 - (s1 ? 1 : 0) - (s2 ? 1 : 0) - (s3 ? 1 : 0)]; v.Add(new Vector3(Corner(i.x, d.x + a.x * x + b.x * y), Corner(i.y, d.y + a.y * x + b.y * y), Corner(i.z, d.z + a.z * x + b.z * y))); n.Add(d); uv.Add(new Vector2(x, y) * .5f); c.Add(new Color(col.r * q[j], col.g * q[j], col.b * q[j], 0));
+                        q[j] = mat == Mat.Glow ? 1 : Crease[s1 && s2 ? 0 : 3 - (s1 ? 1 : 0) - (s2 ? 1 : 0) - (s3 ? 1 : 0)]; v.Add(new Vector3(Corner(i.x, d.x + a.x * x + b.x * y), Corner(i.y, d.y + a.y * x + b.y * y), Corner(i.z, d.z + a.z * x + b.z * y))); n.Add(lit); uv.Add(new Vector2(x, y) * .5f); c.Add(new Color(col.r * q[j], col.g * q[j], col.b * q[j], 0));
                     }
                     // Split along the diagonal that keeps the shading even, and wind the face outwards.
                     bool turn = Vector3.Dot(Vector3.Cross(A, B), d) < 0; int o = q[0] + q[2] < q[1] + q[3] ? 1 : 0; int P(int j) => f + (j + o) % 4;

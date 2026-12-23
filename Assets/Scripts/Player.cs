@@ -174,6 +174,7 @@ public partial class Player : MonoBehaviour
     void ToggleLamp()
     {
         LampOut = !LampOut; Sfx.Play("lamp");
+        if (LampOut && Body.Regal >= 2 && lampBody.name != "star") { Destroy(lampBody.gameObject); lampBody = Body.Make(new GameObject("star"), "orb"); lampBody.name = "star"; lampBody.Lift = .9f; }
         if (LampOut) { lampPos = transform.position; lampBody.transform.position = lampPos; lampBody.Squash = new(1.4f, .6f); }
         Fx.Burst((LampOut ? lampPos : transform.position) + Vector3.up * .5f, 8, 2, Palette.Gold, Palette.GoldLight);
         lampBody.Visible = LampOut; body.HoldLamp(!LampOut);

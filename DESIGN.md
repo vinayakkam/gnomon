@@ -76,7 +76,13 @@ the right side, or by putting your lantern behind you. The sun stands still whil
 - **The reign.** Five days of judgements, building, rides and night raids, ending with the Empty Crown.
 - **The mask.** A year later the Empress of Noon comes for Pip. The mask shows the one evening where everybody lives.
   It costs three memories (or three pieces of the valley's joy) to raise the engines, and then she arrives: three
-  phases, each adding attacks and taking none away. Catch the noon, or let it set.
+  phases, each adding attacks and taking none away. When she falls,
+  the noon falls into the plate that already holds midnight.
+- **The end.** The ruler changes into the King of All Hours, walks the whole length of a new palace
+  through a cheering crowd, and sits. The axe flies in at the front door by itself and burns its
+  shape into the round window over the throne. Then the camera pulls back over the kingdom.
+- **After the end.** The story is over but the reign is not: walk the valley, rest at the throne, call
+  the axe back, or ring for challengers in the plaza.
 - **The last fight** (`Empress.cs`). A red sky, the noon hanging over the plaza and a ring of fire that grows with each
   phase. She has a three-cut combo, a crushing blow, a leap, lines of sun spears, and later a spiral of light and the
   whole noon at once: everything burns except a few pools of shadow. When the engines answer she goes down, and that is

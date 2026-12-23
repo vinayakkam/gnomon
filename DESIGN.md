@@ -70,6 +70,9 @@ the right side, or by putting your lantern behind you. The sun stands still whil
   The Dial becomes a market with six stalls.
 - **The night plate.** Three of the deep folk forge it, and it puts itself on you in the air. It is strong, and it is a
   curse: it never comes off, and every weapon power costs a little health.
+- **Skycleaver let loose.** X is a beam through everything in front, Z a leap that ends in an earthquake,
+  T five seconds of storm in which nothing can touch the ruler, and every third swing sends a shockwave
+  along the ground. It is meant to be too strong. Bosses feel less than half of X, Z, T and the shockwave.
 - **Skycleaver.** A steel axe that calls golden lightning. C calls the storm, G throws it and calls it back from
   anywhere, H plants it to stand guard, and B opens the evening road, which either falls on enemies or carries you
   across the valley.
@@ -81,8 +84,9 @@ the right side, or by putting your lantern behind you. The sun stands still whil
 - **The end.** The ruler changes into the King of All Hours, walks the whole length of a new palace
   through a cheering crowd, and sits. The axe flies in at the front door by itself and burns its
   shape into the round window over the throne. Then the camera pulls back over the kingdom.
-- **After the end.** The story is over but the reign is not: walk the valley, rest at the throne, call
-  the axe back, or ring for challengers in the plaza.
+- **After the end.** The story is over but the reign is not. It goes on in the grand palace: G calls the
+  axe out of the window, B takes the rainbow road to the valley and back, and the axe flies home to its
+  window each time. Rest at either throne, or ring for challengers in the plaza.
 - **The last fight** (`Empress.cs`). A red sky, the noon hanging over the plaza and a ring of fire that grows with each
   phase. She has a three-cut combo, a crushing blow, a leap, lines of sun spears, and later a spiral of light and the
   whole noon at once: everything burns except a few pools of shadow. When the engines answer she goes down, and that is

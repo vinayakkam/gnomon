@@ -26,13 +26,13 @@ public class Weapon
         new() { Name = "HALF-SHEARS", Power = "SNIP", Info = "Cuts straight through a whole line of them.", Damage = .66f, Cooldown = .56f, Long = .88f, Width = 1.05f, Knock = .5f, Rest = 5, Swing = .28f },
         new() { Name = "PENDULUM", Power = "TOLL", Info = "Strikes the ground like a bell.", Damage = 1.8f, Cooldown = 1.65f, Long = .95f, Width = 1.35f, Knock = 2, Swing = .66f, Trail = Palette.Gold },
         new() { Name = "SUN SPEAR", Power = "DAYBREAK", Info = "Throws a line of sunlight eleven metres long.", Damage = 1.02f, Cooldown = 1.1f, Long = 1.4f, Width = .75f, Knock = 1.1f, Swing = .46f, Trail = Palette.GoldLight },
-        new() { Name = "SKYCLEAVER", Power = "CALL THE STORM", Info = "Lightning for everything in sight.", Damage = 1.6f, Cooldown = 1.15f, Long = 1.1f, Width = 1.25f, Knock = 1.8f, Rest = 11, Swing = .52f, Trail = new(.55f, .85f, 1) },
+        new() { Name = "SKYCLEAVER", Power = "CALL THE STORM", Info = "Lightning for everything in sight.", Damage = 1.6f, Cooldown = 1.15f, Long = 1.1f, Width = 1.25f, Knock = 1.8f, Rest = 11, Swing = .52f, Trail = new(1, .72f, .25f) },
         new() { Name = "OATHKEEPER", Power = "LAST WATCH", Info = "One wide blow that also mends you.", Damage = 1.4f, Cooldown = 1.28f, Long = 1.12f, Width = 1.6f, Knock = 1.5f, Rest = 9, Swing = .56f, Trail = new(1, .45f, .4f) },
     };
 }
 
 /// The Gnomon: walks, dashes, places the lantern, and strikes with the shadow.
-public class Player : MonoBehaviour
+public partial class Player : MonoBehaviour
 {
     const float Tall = 1.35f, LampTop = 2.1f;
     public float Hp = 100, MaxHp = 100; public int Level = 1, Xp;
@@ -65,10 +65,10 @@ public class Player : MonoBehaviour
     }
 
     void Embody() { body = Body.Make(gameObject, "gnomon"); body.Weapon = Arm; body.Step = () => { Sfx.Play("step", .35f, .15f); for (int i = 0; i < 3; i++) Fx.Bit(transform.position + Vector3.up * .05f, Palette.PathDark, .9f, .04f); }; }
-    /// Puts the night plate on (1), or the plate and the crown (2).
+    /// Puts the mask on as well (3), or the night plate on (1), or the plate and the crown (2).
     public void Dress(int regal)
     {
-        if (Body.Regal == regal) return; if (Body.Regal == 0) { Plate += 2; MaxHp += 40; Hp = MaxHp; } Body.Regal = regal; var f = body.Facing; bool lamp = LampOut; body.Discard(); Embody(); body.Facing = f; body.HoldLamp(!lamp);
+        if (Body.Regal == regal) return; if (Body.Regal == 0 && regal > 0) { Plate += 2; MaxHp += 40; Hp = MaxHp; } Body.Regal = regal; var f = body.Facing; bool lamp = LampOut; body.Discard(); Embody(); body.Facing = f; body.HoldLamp(!lamp);
         Destroy(shades[0].gameObject); shades[0] = Body.Make(new GameObject("Shadow of SELF"), "gnomon", true); shades[0].Visible = Form == 0;
     }
     int combo; float comboAt, roll;
@@ -88,9 +88,9 @@ public class Player : MonoBehaviour
             if (In.Lamp) ToggleLamp();
             if (In.Cycle && Forms.Count > 1) Wear((Form + 1) % Forms.Count);
             for (int i = 0; i < Forms.Count; i++) if (In.Num(i) && i != Form) Wear(i);
-            if (In.Swap && Arms.Count > 1) { Equip(Arms[(Arms.IndexOf(Arm) + 1) % Arms.Count]); }
-            if (In.Attack) wants = .22f; wants -= dt; if (wants > 0 && wait <= 0 && dash <= 0) { wants = 0; Strike(); }
-            if (In.Might && Might >= 1 && dash <= 0) Unleash();
+            Axe(); if (In.Swap && Arms.Count > 1 && !Flying) { int next = Arms[(Arms.IndexOf(Arm) + 1) % Arms.Count]; if (next == 4 && Planted) Call(); else Equip(next); }
+            if (In.Attack) wants = .22f; wants -= dt; if (wants > 0 && wait <= 0 && dash <= 0) { wants = 0; if (Flying) back = true; else Strike(); }
+            if (In.Might && Might >= 1 && dash <= 0 && !Flying) Unleash();
         }
         else vel = Vector3.zero;
         Animate(dt);
@@ -142,13 +142,13 @@ public class Player : MonoBehaviour
         if (any) { Fx.Shake = Mathf.Max(Fx.Shake, .1f + .08f * Power); Fx.Stop(.045f + .015f * Power); Heal(Shade.Heal + Thirst); }
     }
 
-    float wants; static Enemy Boss_ => Game.I.Boss; float Force(float k) => Shade.Damage * k * Power * (1 + .22f * Darker + .15f * Edge) * Random.Range(.9f, 1.1f);
+    float wants; static Enemy Boss_ => Game.I.Boss; float Force(float k) => Shade.Damage * k * Power * (1 + .22f * Darker + .15f * Edge) * (Body.Regal > 0 ? 1.25f : 1) * Random.Range(.9f, 1.1f);
     /// How full the weapon's power is, 0 to 1.
     public float Might { get; private set; } = 1;
     /// The power of the weapon in hand. Each one is different; none of them needs the shadow to point the right way.
     void Unleash()
     {
-        Might = 0; wait = .5f; strike = .4f; var me = transform.position; Enemy near = null; float best = 12; foreach (var e in Game.I.Enemies) if (e) { float d = (e.transform.position - me).magnitude; if (d < best) { best = d; near = e; } }
+        Might = 0; if (Body.Regal > 0) { Hp = Mathf.Max(1, Hp - 5); Fx.Burst(transform.position + Vector3.up, 8, 2, Palette.ShadeLight, Palette.Rose); } wait = .5f; strike = .4f; var me = transform.position; Enemy near = null; float best = 12; foreach (var e in Game.I.Enemies) if (e) { float d = (e.transform.position - me).magnitude; if (d < best) { best = d; near = e; } }
         var aim = near ? near.transform.position - me : face; aim.y = 0; aim = aim.sqrMagnitude > .01f ? aim.normalized : face; body.Facing = aim; Hud.Float(me + Vector3.up * 2.2f, Held.Power, Held.Trail); Fx.Shake = Mathf.Max(Fx.Shake, .3f); float k = Mathf.Max(1, 1.3f / Power);
         void All(System.Func<Vector3, float, bool> hit, float mult, float push) { foreach (var e in Game.I.Enemies.ToArray()) if (e) { var d = e.transform.position - me; d.y = 0; if (hit(d, e.Radius)) e.Hurt(Force(mult * k), d.normalized * push, 1.6f); } foreach (var o in Game.I.Orbs.ToArray()) if (o) { var d = o.transform.position - me; d.y = 0; if (hit(d, .4f)) o.Pop(); } }
         bool Line(Vector3 d, float r, float len, float half) { float a = Vector3.Dot(d, aim); return a > -r && a < len + r && (d - aim * a).magnitude < half + r; }

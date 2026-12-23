@@ -125,8 +125,12 @@ public partial class Game
     // ---------- the night ----------
     IEnumerator Alarm()
     {
-        wave = 1; Hud.I.Fade(); Sun.Day = .93f; Sfx.Tune("boss"); Sfx.Play("hour"); Shot(F_(1.4f, 9, -8), F_(-6, 0, -20), F_(.6f, 8, -7.4f), F_(-2, 0, -17), 5); yield return Pause(.6f); Dismiss(); yield return Line("WREN", Today switch { 1 => "Lights on the south road. They're not carrying them. They ARE them.", 2 => "They're back, and they've brought the big dogs!", 3 => "Your Majesty. They are walking in step.", _ => "That's all of them. That must be all of them there are." });
-        Shot(P.transform.position + At(1.2f, .6f, -2.6f), P.transform.position + Vector3.up * 1.3f, .4f); P.Figure.Armed = 3; P.Figure.Act("roar", 1.4f); zoom = 42; yield return Pause(1.5f); P.Figure.Rest(); P.Look(Vector3.back); Yaw = 180; wave = 0; Cut(); Hud.I.Fade(); Set(GameState.Playing); Hud.I.Banner("HOLD THE CASTLE", Palette.Rose); Raid();
+        wave = 1; Hud.I.Fade(); Sun.Day = .93f; Sfx.Tune("boss"); Sfx.Play("hour"); Dismiss();
+        // They come up the causeway between the lamps, in rows, and each day they look a little more like an army.
+        P.transform.position = F_(0, 0, -9.6f); P.Look(Vector3.back); var glows = new List<Lamp>(); for (int i = 0; i < 9; i++) { string kind = Today == 2 && i % 3 == 1 ? "hound" : Today >= 3 && (Today == 4 || i < 3) && i % 3 != 1 ? "knight" : "wisp"; var at = F_((i % 3 - 1) * 1.15f, 0, -20.5f - i / 3 * 1.9f); var b = Person(kind, new Vector2(at.x, at.z)); b.Chatty = false; b.Facing = Vector3.forward; b.Speed = 1; crowd.Add(b); if (i % 3 == 1) { var l = new Lamp { Pos = at + Vector3.up * 1.6f, Col = Palette.Ember * 1.3f, Range = 5, Flicker = .2f }; glows.Add(l); World.I.Lamps.Add(l); } }
+        IEnumerator March() { while (crowd.Count > 0) { for (int i = 0; i < crowd.Count; i++) if (crowd[i]) { crowd[i].transform.position += Vector3.forward * (.62f * Time.deltaTime); if (i % 3 == 1 && i / 3 < glows.Count) glows[i / 3].Pos = crowd[i].transform.position + Vector3.up * 1.6f; } yield return null; } } StartCoroutine(March());
+        Shot(F_(1.7f, 2.3f, -11.4f), F_(-.2f, 1, -21), F_(1.1f, 1.7f, -12.2f), F_(-.1f, 1.1f, -20), 6); zoom = 46; yield return Pause(.6f); yield return Line("WREN", Today switch { 1 => "Lights on the south road. They're not carrying them. They ARE them.", 2 => "They're back, and they've brought the big dogs!", 3 => "Your Majesty. They are walking in step.", _ => "That's all of them. That must be all of them there are." });
+        Dismiss(); foreach (var l in glows) World.I.Lamps.Remove(l); Shot(F_(1.3f, .8f, -12.8f), F_(0, 1.5f, -9.6f), F_(1, .7f, -12.2f), F_(0, 1.6f, -9.6f), 2); P.Figure.Armed = 3; P.Figure.Act("roar", 1.4f); zoom = 42; yield return Pause(1.5f); P.Figure.Rest(); P.Look(Vector3.back); Yaw = 180; wave = 0; Cut(); Hud.I.Fade(); Set(GameState.Playing); Hud.I.Banner("HOLD THE CASTLE", Palette.Rose); Raid();
     }
     void Raid()
     {
@@ -208,6 +212,7 @@ public partial class Game
     /// Sets the valley up as it is after the first chapter.
     void Reach() { Met = true; for (int i = 0; i < 3; i++) Hours[i] = true; HourCount = 3; World.I.OpenGate(); World.Wind = true; foreach (var e in Enemies.ToArray()) if (e) Destroy(e.gameObject); Enemies.Clear(); Quiet(); World.I.Rise(); World.I.Stand(); World.I.Market(); Court(); Settle(child, In_(2.4f, 0, 2.2f), At(-1, 0, -.4f)); Q("iron").State = 2; Crowned = true; }
 #if GNOMON_TEST
+    public void Night(int day) { foreach (var e in Enemies.ToArray()) if (e) Destroy(e.gameObject); Enemies.Clear(); Guard = null; Today = day; hour = Hour_.Night; Scene(Alarm()); }
     /// For the test player: where the ruler is needed next.
     public Vector3? Duty => !Crowned ? null : hour switch { Hour_.Court or Hour_.Bed => In_(0, 0, 3.5f), Hour_.Works => Of(Table, .3f, 0, -.5f), Hour_.Night => wave == 0 ? Of(World.Yard, 0, 0, 0) : null, Hour_.Mask => new Vector3(30, 0, 121.4f), Hour_.Wards => wave == 0 ? NextWard : null, Hour_.Siege => wave == 0 ? Of(World.Dial, 0, 0, -1) : null, Hour_.Last => Of(World.Dial, 0, 0, -3), _ => null };
     public string Ledger => Crowned ? $" DAY {Today} {hour} gold {Gold} joy {Joy} folk {Folk} built {built} wave {wave}" : ""; /// Holds the camera still somewhere, for pictures.

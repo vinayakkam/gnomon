@@ -84,13 +84,13 @@ public static class Art
                 foreach (var (n, seed, rare) in new[] { (11, 13, .86f), (24, 18, .88f) }) { var (d, _, id) = Cells(u + (clod - .5f) * .02f, v, n, seed); if (id < rare) continue; float r = .2f + (id - rare) * 1.6f, k = Step(r, r * .55f, d + (clod - .5f) * .2f); h = Mathf.Lerp(h * (d < r * 1.5f ? .8f : 1), .5f + .35f * (1 - d / r), k); col = Color.Lerp(d < r * 1.4f ? Mul(col, .72f) : col, Mul(Mix(0x5B5044, 0x857864, id * 41 % 1), .62f + clod * .7f), k); }
                 col.a = h; return col;
             });
-            case "rock": return Paint(256, 11, (u, v) =>
+            case "rock": return Paint(256, 6, (u, v) =>
             {
                 // Tilted beds of rock, broken by a few natural joints, then weathered, streaked and spotted with lichen.
                 float wx = Fbm(u, v, 3, 3, 21, 4) - .5f, wy = Fbm(u, v, 3, 3, 26, 4) - .5f, x = u + wx * .22f, y = v + wy * .16f; float mass = Fbm(x, y, 4, 5, 22, 6), bed = Noise(x * 1f, y, 2, 17, 30) * .6f + Noise(x, y, 5, 41, 31) * .4f, grit = Noise(u, v, 128, 128, 23) * .5f + Noise(u, v, 64, 64, 24) * .5f;
                 float rid = 1 - Mathf.Abs(Fbm(x, y, 6, 4, 27, 4) * 2 - 1), joint = Mathf.Abs(Fbm(u + wy * .3f, v + wx * .3f, 5, 2, 28, 3) - .5f), cr = Mathf.Lerp(1, Step(0, .02f, joint), .75f * Step(.56f, .7f, Noise(u, v, 5, 5, 37))), chip = Step(.35f, .65f, Fbm(x, y, 13, 11, 29, 3));
                 float h = (mass * .34f + bed * .24f + rid * .16f + chip * .18f + grit * .08f) * (.5f + .5f * cr); float t = Step(.3f, .72f, mass * .45f + bed * .3f + chip * .25f);
-                var col = Color.Lerp(Mix(0x45413C, 0x8D8475, t), Mix(0x56483A, 0xA08D72, t), Step(.45f, .65f, Fbm(u, v, 3, 4, 33))); col = Mul(col, (.72f + grit * .5f) * (.42f + .58f * cr)); col = Mul(col, .82f + .3f * Noise(u + wx * .05f, v, 34, 2, 35));
+                var col = Color.Lerp(Mix(0x5A554D, 0x8A8172, t), Mix(0x685846, 0x988669, t), Step(.45f, .65f, Fbm(u, v, 3, 4, 33))); col = Mul(col, (.88f + grit * .2f) * (.5f + .5f * cr)); col = Mul(col, .82f + .3f * Noise(u + wx * .05f, v, 34, 2, 35));
                 float li = Step(.6f, .68f, Fbm(u, v, 10, 10, 36, 4)); col = Color.Lerp(col, Mul(Mix(0x8B8E72, 0xA8A98C, grit), .9f), li * .45f); col = Color.Lerp(col, Mul(Mix(0x3C4426, 0x66703C, grit), .9f), Step(.56f, .7f, Fbm(u, v, 5, 5, 25) + (1 - bed) * .06f) * .28f); col.a = Mathf.Clamp01(h * 1.25f); return col;
             });
             case "cobble": return Paint(256, 10, (u, v) =>
@@ -105,11 +105,11 @@ public static class Art
                 float id = Hash(Mod(n, 4) * 2 + (split && fx >= cut ? 1 : 0), Mod(row, 8), 43), e = Mathf.Min(Mathf.Min(a, b) * 2, Mathf.Min(fy, 1 - fy)) + w * .12f, st = Step(.03f, .17f, e), f = Fbm(u, v, 13, 13, 44, 5), g = Noise(u, v, 128, 128, 46), chip = Step(.36f, .5f, Fbm(u, v, 21, 21, 49, 3));
                 float h = st * (.55f + .2f * f + .12f * chip + id * .12f); var col = Mul(Color.Lerp(Mix(0x6A635A, 0x9C907C, id), Mix(0x7D6A54, 0x8E8E88, id * 7 % 1), .4f), (.5f + f * .75f) * (.85f + g * .25f) * (.8f + .2f * chip)); col = Color.Lerp(Mul(Rgb(0x4E4538), .6f + f * .7f), col, st); col = Color.Lerp(col, Mul(Mix(0x414A28, 0x6D7644, g), .95f), Step(.58f, .72f, Fbm(u, v, 5, 5, 45) + (1 - st) * .1f) * .6f); col.a = h; return col;
             });
-            case "column": return Paint(128, 5, (u, v) =>
+            case "column": return Paint(128, 2.6f, (u, v) =>
             {
                 // Old limestone: pale and pitted, stained by rain, green low in the cracks.
                 float w = Fbm(u, v, 4, 4, 141, 4) - .5f, f = Fbm(u + w * .1f, v + w * .1f, 6, 6, 142, 6), g = Noise(u, v, 128, 128, 143), pit = Step(.3f, .42f, Fbm(u, v, 34, 34, 144, 2)), cr = Mathf.Lerp(1, Step(.002f, .022f, Mathf.Abs(Fbm(u + w * .2f, v, 4, 3, 145, 4) - .5f)), Step(.42f, .6f, Noise(u, v, 4, 4, 146))), rain = Noise(u + w * .04f, v, 30, 2, 147) * .6f + Noise(u, v, 70, 3, 148) * .4f;
-                float h = (.35f + f * .4f + g * .08f) * (.7f + .3f * pit) * (.5f + .5f * cr); var col = Mul(Mix(0x7A7061, 0xAC9F84, Step(.3f, .7f, f)), (.86f + g * .2f) * (.72f + .28f * pit) * (.45f + .55f * cr)); col = Mul(col, .66f + .46f * rain); col = Color.Lerp(col, Mix(0x4A5030, 0x7C8052, g), Step(.55f, .7f, Fbm(u, v, 4, 4, 149)) * .5f); col.a = h; return col;
+                float h = (.35f + f * .4f + g * .08f) * (.7f + .3f * pit) * (.5f + .5f * cr); var col = Mul(Mix(0x7A7061, 0xAC9F84, Step(.3f, .7f, f)), (.86f + g * .2f) * (.86f + .14f * pit) * (.55f + .45f * cr)); col = Mul(col, .78f + .3f * rain); col = Color.Lerp(col, Mix(0x4A5030, 0x7C8052, g), Step(.55f, .7f, Fbm(u, v, 4, 4, 149)) * .5f); col.a = h; return col;
             });
             case "slab": return Paint(256, 5, (u, v) =>
             {
@@ -190,7 +190,7 @@ public static class Art
             "leaf" => Surf("leaf", w), "needle" => Surf("needle", w), "blades" => Surf("blades", w), "flower" => Surf("flower", w), "window" => Surf("window", w, 1, .1f, 30, 0, .9f), "glass" => Surf("white", Palette.Glass, 1, .1f, 30, 0, 1.8f), "iron" => Surf("metal", new Color(.23f, .24f, .28f), 1.2f, .4f, 34, .6f), "coals" => Surf("rock", Palette.Ember, 1.6f, .03f, 14, 0, 2.6f), "glass_dark" => Surf("white", new Color(.1f, .16f, .2f), 1, .5f, 60), "ward" => Surf("cloth", Palette.ShadeLight, .5f, .1f, 20, 0, 1.6f), _ => Surf("white", w),
         };
         if (name is "leaf" or "needle" or "blades" or "flower") { m.SetFloat("_Trans", .9f); m.SetFloat("_Soft", 1); m.SetFloat("_Wind", name is "leaf" or "needle" ? .1f : .16f); }
-        if (name is "leaf" or "needle" or "bark" or "column" or "roof" or "plaster" or "beam" or "stone" or "wood" or "window") m.SetFloat("_See", 1);
+        if (name is "leaf" or "needle" or "bark" or "column" or "roof" or "plaster" or "beam" or "stone" or "wood" or "window" or "brass" or "glass" or "iron") m.SetFloat("_See", 1);
         return mats[name] = m;
     }
     public static Material Shade(string tex, float scale) { if (!shade) shade = Resources.Load<Shader>("Shade"); var m = new Material(shade); m.SetTexture("_MainTex", Tex(tex).tex); m.SetFloat("_Scale", scale); m.SetFloat("_Cut", Cuts(tex)); return m; }

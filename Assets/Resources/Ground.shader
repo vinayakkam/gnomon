@@ -31,10 +31,10 @@ Shader "Gnomon/Ground"
                 k = saturate((i.c.g * 2 - 0.75 + (c.a - 0.45) * 1.2) * 4); alb = lerp(alb, c.rgb, k); tn = lerp(tn, cn, k); spec = lerp(spec, 0.05, k); gloss = lerp(gloss, 24, k);
                 float3 wn = normalize(n + float3(tn.x, 0, tn.y) * 0.9);
                 // Rock, projected from the side the slope faces.
-                float2 q = pow(abs(n.xz) + 0.001, 4); q /= q.x + q.y; float4 r = T(_Rock, i.w.zy / 5.3) * q.x + T(_Rock, i.w.xy / 5.3) * q.y; float4 r2 = T(_Rock, i.w.zy / 17 + 0.37) * q.x + T(_Rock, i.w.xy / 17 + 0.37) * q.y; r.rgb *= 0.45 + r2.a * 1.1; r.a = r.a * 0.65 + r2.a * 0.35;
+                float2 q = pow(abs(n.xz) + 0.001, 4); q /= q.x + q.y; float4 r = T(_Rock, i.w.zy / 5.3) * q.x + T(_Rock, i.w.xy / 5.3) * q.y; float4 r2 = T(_Rock, i.w.zy / 17 + 0.37) * q.x + T(_Rock, i.w.xy / 17 + 0.37) * q.y; r.rgb *= 0.68 + r2.a * 0.62; r.a = r.a * 0.65 + r2.a * 0.35;
                 float3 nx = T(_RockN, i.w.zy / 5.3).xyz * 2 - 1, nz = T(_RockN, i.w.xy / 5.3).xyz * 2 - 1;
                 float s = saturate((1 - n.y - 0.2 + (r.a - 0.5) * 0.22) * 9); alb = lerp(alb, r.rgb * (0.8 + mid * 0.4), s);
-                float3 rw = normalize(n + (float3(0, nx.y, nx.x) * q.x + float3(nz.x, nz.y, 0) * q.y) * 1.2); wn = normalize(lerp(wn, rw, s));
+                float3 rw = normalize(n + (float3(0, nx.y, nx.x) * q.x + float3(nz.x, nz.y, 0) * q.y) * 0.85); wn = normalize(lerp(wn, rw, s));
                 alb = lerp(alb, alb * 0.45, saturate(-i.w.y * 4)); spec = lerp(spec, 0.3, saturate(-i.w.y * 6)); // wet banks
                 Mat m; m.alb = alb; m.spec = spec; m.gloss = gloss; m.metal = 0; m.trans = 0; m.ao = i.c.b;
                 return half4(Fog(Lit(m, wn, n, i.w), i.w), 1);

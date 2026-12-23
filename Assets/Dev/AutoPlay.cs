@@ -8,18 +8,18 @@ using UnityEngine;
 public class AutoPlay : MonoBehaviour
 {
     /// Which ending the test player picks: 0 sunset, 1 noon.
-    public static int Ending; int traded = -1; float sceneShot, bossAt;
+    public static int Ending; static bool Everything; float swapAt; int traded = -1; float sceneShot, bossAt, mightAt; IEnumerator After(float t, string n) { yield return new WaitForSeconds(t); Shot(n); }
     static string dir; static int errors; int shots; float began; string last = "";
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Go()
     {
-        var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-shots"); dir = i > 0 ? a[i + 1] : "Shots"; Ending = System.Array.IndexOf(a, "-noon") > 0 ? 1 : 0; Directory.CreateDirectory(dir);
+        var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-shots"); dir = i > 0 ? a[i + 1] : "Shots"; Ending = System.Array.IndexOf(a, "-noon") > 0 ? 1 : 0; Everything = System.Array.IndexOf(a, "-all") > 0; i = System.Array.IndexOf(a, "-hero"); if (i > 0) { Body.Hero = int.Parse(a[i + 1]); Game.I.Pick(3); } Directory.CreateDirectory(dir);
         Application.runInBackground = true; var g = new GameObject("AutoPlay"); DontDestroyOnLoad(g); g.AddComponent<AutoPlay>();
         Application.logMessageReceived += (m, s, t) => { if ((t is LogType.Error or LogType.Exception) && ++errors <= 10) File.AppendAllText(Path.Combine(dir, "log.txt"), "ERROR " + m + "\n" + s + "\n"); };
     }
     void Log(string s) => File.AppendAllText(Path.Combine(dir, "log.txt"), $"{Time.realtimeSinceStartup:0.0}s {s}\n");
     void Shot(string n) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++shots:00}-{n}.png")); }
-    static void Clear() { In.BotMove = Vector2.zero; In.BotAttack = In.BotDash = In.BotLamp = In.BotUse = In.BotAny = false; In.BotNum = -1; }
+    static void Clear() { In.BotMove = Vector2.zero; In.BotAttack = In.BotDash = In.BotLamp = In.BotUse = In.BotAny = In.BotSwap = In.BotMight = false; In.BotNum = -1; }
 
     /// From the title into the game, passing the opening line by line.
     static IEnumerator Begin() { In.BotAny = true; yield return null; Clear(); while (Game.I.State != GameState.Playing) { In.BotUse = !In.BotUse; yield return null; } Clear(); yield return new WaitForSecondsRealtime(.5f); }
@@ -28,9 +28,9 @@ public class AutoPlay : MonoBehaviour
     {
         yield return new WaitForSecondsRealtime(2.5f); Shot("title"); yield return new WaitForSecondsRealtime(.3f);
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-look") > 0) { yield return Tour(); Application.Quit(); yield break; }
-        Game.Rate = 2.5f; yield return Play();
+        Game.Rate = 3; if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-king") > 0) { yield return Begin(); Game.I.Rush(); traded = 0; } if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-reign") > 0) { yield return Begin(); Game.I.Ascend(); traded = 0; } yield return Play();
         // Falling to the King is part of the game: stand up at the dial and try again, a few times.
-        for (int i = 0; i < 4 && Game.I.CanRetry; i++) { Log($"FELL to the King at {Game.I.Boss.Hp:0}"); yield return new WaitForSecondsRealtime(3); Shot("fell"); In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.5f); Log($"RETRY {Game.I.State} hp={Game.I.P.Hp:0} boss={Game.I.Boss.Hp:0} sun held={Game.I.Sun.Held}"); yield return Play(); }
+        for (int i = 0; i < 14 && Game.I.CanRetry; i++) { Log($"FELL to {(Game.I.Boss ? "the King at " + Game.I.Boss.Hp.ToString("0") : "the Hollows" + Game.I.Ledger)}"); yield return new WaitForSecondsRealtime(3); if (i < 2) Shot("fell"); In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.5f); Log($"RETRY {Game.I.State} hp={Game.I.P.Hp:0} boss={(Game.I.Boss ? Game.I.Boss.Hp : 0):0} sun held={Game.I.Sun.Held}"); yield return Play(); }
         Log($"RUN 1 END {Game.I.State} day={Game.I.Sun.Day:0.00} level={Game.I.P.Level} kills={Game.I.Kills} hp={Game.I.P.Hp:0} fps~{Time.frameCount / Time.realtimeSinceStartup:0}");
         yield return new WaitForSecondsRealtime(1); Shot("king-falls"); yield return new WaitForSecondsRealtime(3); Shot("end"); yield return new WaitForSecondsRealtime(.4f);
         In.BotUse = true; yield return null; In.BotUse = false; yield return new WaitForSecondsRealtime(1);
@@ -43,9 +43,16 @@ public class AutoPlay : MonoBehaviour
     /// Only looks around: a few fixed views for checking the art.
     IEnumerator Tour()
     {
-        yield return Begin(); var g = Game.I;
+        yield return Begin(); var g = Game.I; g.Quiet();
         IEnumerator At(string n, float x, float z, float yaw, float day) { g.Sun.Day = day; g.P.transform.position = new(x, 0, z); g.P.Hp = 100; g.Yaw = yaw; yield return new WaitForSecondsRealtime(.9f); Shot(n); yield return new WaitForSecondsRealtime(.2f); }
         yield return At("village", 30, 6.6f, 0, .25f); yield return At("house", 23, 11.8f, -20, .3f); yield return At("vesper", 30.8f, 13.4f, -25, .3f); yield return At("cross", 30, 24.6f, 0, .2f); yield return At("grove", 16.5f, 32, -80, .3f); yield return At("pond", 44, 28.6f, 50, .75f); yield return At("ruins", 30, 43, 0, .4f); yield return At("dial", 30, 59.5f, 0, .85f);
+        foreach (var (n, x, z, yaw) in new[] { ("field", 14.6f, 8.6f, -60f), ("mill", 47.5f, 9f, 60f), ("garden", 9f, 47.8f, 0f), ("quarry", 48f, 47.6f, 25f), ("palace", 77f, 23.6f, 0f), ("marsh", 71.6f, 9f, 70f), ("tower", 73.5f, 48.2f, 22f) }) yield return At(n, x, z, yaw, .32f);
+        // The three heroes, each from the front and drawing a weapon; then the map.
+        for (int h = 0; h < 3; h++) { Body.Hero = h; var o = new GameObject("Hero"); o.transform.position = new(28.4f + h * 1.6f, 0, 66); var b = Body.Make(o, "gnomon"); b.Facing = Vector3.back; b.Weapon = h + 1; o.name = "Show hero" + h; } g.P.transform.position = new(30, 0, 64.6f); g.P.Figure.Visible = false; g.Yaw = 0; g.Sun.Day = .3f; Body.Hero = 0; yield return new WaitForSecondsRealtime(.8f); Shot("heroes"); foreach (var b in FindObjectsByType<Body>(FindObjectsSortMode.None)) if (b.name.StartsWith("Show hero")) b.Strike = 1; yield return new WaitForSecondsRealtime(.3f); Shot("heroes-armed"); yield return null; foreach (var b in FindObjectsByType<Body>(FindObjectsSortMode.None)) if (b.name.StartsWith("Show hero")) Destroy(b.gameObject);
+        // The armour, the axe and the sword, each in the middle of a blow, and a roll frame by frame.
+        g.P.Figure.Visible = true; foreach (var (arm, regal, n) in new[] { (0, 0, "hand"), (1, 0, "shears"), (2, 0, "pendulum"), (3, 1, "spear"), (4, 1, "axe"), (5, 2, "sword") }) { g.P.transform.position = new(30, 0, 66); g.P.Dress(regal); g.P.Look(Vector3.back); g.P.Take(arm); g.Yaw = 205; yield return new WaitForSecondsRealtime(.7f); Shot("wear-" + n); for (int c = 0; c < 3; c++) { g.P.Figure.Swing(c, global::Weapon.All[arm].Swing); for (int i = 0; i < 4; i++) { yield return new WaitForSeconds(global::Weapon.All[arm].Swing * .17f); Shot($"{n}-{c}{i}"); } yield return new WaitForSeconds(.3f); } }
+        g.P.Figure.Rolling = 1; for (int i = 0; i < 6; i++) { Shot("roll" + i); yield return new WaitForSeconds(.066f); }
+        In.BotPause = true; yield return null; In.BotPause = false; yield return new WaitForSecondsRealtime(.5f); Shot("map"); yield return new WaitForSecondsRealtime(.2f); g.Resume();
         foreach (var e in g.Enemies.ToArray()) if (e.Kind != Kind.Wisp || e.Site >= 0) Destroy(e.gameObject);
         // Eight frames of a run and eight of a swing, to judge the movement.
         g.Sun.Day = .3f; g.Yaw = 62; g.P.transform.position = new(30, 0, 18); for (int i = 0; i < 26; i++) { In.BotMove = new(0, 1); yield return new WaitForSeconds(.02f); } for (int i = 0; i < 8; i++) { In.BotMove = new(0, 1); Shot("run" + i); yield return new WaitForSeconds(.066f); } In.BotMove = Vector2.zero;
@@ -66,13 +73,14 @@ public class AutoPlay : MonoBehaviour
             if (g.State.ToString() != last) { last = g.State.ToString(); Log(last + " " + g.Objective); if (g.State is GameState.Talking or GameState.Leveling) { yield return new WaitForSecondsRealtime(1.2f); Shot(last.ToLower()); yield return new WaitForSecondsRealtime(.2f); } }
             if (g.State == GameState.Title) In.BotAny = true;
             else if (g.State == GameState.Talking) { In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.1f); continue; }
-            else if (g.State == GameState.Scene) { if (Time.unscaledTime > sceneShot) { sceneShot = Time.unscaledTime + 3; Shot("scene"); } yield return null; continue; }
+            else if (g.State == GameState.Scene) { if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-skip") > 0) { In.BotPause = true; yield return null; In.BotPause = false; } if (Time.unscaledTime > sceneShot) { sceneShot = Time.unscaledTime + 3; Shot("scene"); } yield return null; continue; }
             else if (g.State == GameState.Choosing) { yield return new WaitForSecondsRealtime(.7f); Shot("choice"); yield return new WaitForSecondsRealtime(.4f); In.BotNum = Ending; yield return null; Clear(); In.BotUse = true; yield return null; Clear(); }
+            else if (g.State == GameState.Deciding) { yield return new WaitForSecondsRealtime(.7f); Shot("ask"); yield return new WaitForSecondsRealtime(.3f); In.BotUse = true; yield return null; Clear(); yield return null; if (last != "x") { last = "x"; Log("DECIDED" + g.Ledger); } }
             else if (g.State == GameState.Leveling) { In.BotNum = 1; }
-            else if (g.State == GameState.Trading) { yield return new WaitForSecondsRealtime(.6f); Shot("forge"); yield return new WaitForSecondsRealtime(.2f); for (int i = 0; i < 4; i++) { In.BotNum = i; yield return null; Clear(); yield return null; } Log($"SHOP left {g.Shards} edge {p.Edge} plate {p.Plate}"); g.Resume(); traded = g.Shards; }
+            else if (g.State == GameState.Trading) { yield return new WaitForSecondsRealtime(.6f); Shot("forge"); yield return new WaitForSecondsRealtime(.2f); for (int i = 0; i < 7; i++) { In.BotNum = 6 - i; yield return null; Clear(); yield return null; } Log($"SHOP left {g.Shards} edge {p.Edge} plate {p.Plate}"); g.Resume(); traded = g.Shards; }
             else if (g.State == GameState.Playing)
             {
-                if (Time.time > nextLog) { nextLog = Time.time + 10; Log($"pos {me.x:0},{me.z:0} hp {p.Hp:0} day {g.Sun.Day:0.00} left {g.Enemies.Count} hours {g.HourCount} len {p.Length:0.0} pow {p.Power:0.0}" + (g.Boss ? $" boss {g.Boss.Hp:0}" : "")); }
+                if (Time.time > nextLog) { nextLog = Time.time + 10; Log($"pos {me.x:0},{me.z:0} hp {p.Hp:0} day {g.Sun.Day:0.00} left {g.Enemies.Count} hours {g.HourCount} quests {g.QuestsDone} things {Thing.Here.Count} form {p.Shade.Name} arm {p.Held.Name} at {g.Here}{g.Ledger} len {p.Length:0.0} pow {p.Power:0.0}" + (g.Boss ? $" boss {g.Boss.Hp:0} phase {g.Boss.Brain.Phase} stagger {g.Boss.Brain.Stagger:0}" : "")); }
                 Enemy foe = null; float best = g.Boss ? 30 : 7.5f; foreach (var e in g.Enemies) { float d = (e.transform.position - me).magnitude; if (d < best) { best = d; foe = e; } }
                 if (!g.Met) { In.BotMove = To(me, Route(me, new(World.VesperPos.x + 1, 0, World.VesperPos.y - .3f))); In.BotUse = (me - new Vector3(World.VesperPos.x, 0, World.VesperPos.y)).magnitude < 1.5f; }
                 else if (foe)
@@ -85,22 +93,29 @@ public class AutoPlay : MonoBehaviour
                     if (Vector3.Dot(p.Dir, dirTo.normalized) < .2f) In.BotMove = new Vector2(dirTo.x, dirTo.z).normalized;
                     if (p.Touches(fp, foe.Radius)) In.BotAttack = true;
                     if (best < 1.3f && Random.value < .06f) In.BotDash = true;
+                    if (p.Might >= 1 && best < 3.4f) { In.BotMight = true; if (Time.time > mightAt) { mightAt = Time.time + 20; StartCoroutine(After(.25f, "power")); } }
                     if (g.Boss) { Dodge(g, me); if (Time.time > bossAt) { bossAt = Time.time + 3.1f; Shot("king"); } }
                     if (In.BotAttack && ++seenFights is 3 or 40 or 90 or 160) Shot("fight");
+                    if (p.Arms.Count > 1 && Time.time > swapAt) { swapAt = Time.time + 25; In.BotSwap = true; }
+                    if (g.Guard && foe == g.Guard && Time.time > bossAt) { bossAt = Time.time + 6; Shot("guard"); } if (g.Guard) Dodge(g, me);
                     if (p.LampOut && !lampShot && p.Length > 2) { lampShot = true; Shot("lantern"); }
                     if (g.Boss && !bossShot && p.LampOut) { bossShot = true; Shot("boss"); }
                 }
                 else
                 {
                     if (p.LampOut) In.BotLamp = true;
-                    var hour = GameObject.Find("hour"); Vector3 goal; Lost lost = null; float ld = g.HourCount == 3 ? 70 : 14; foreach (var l in Lost.Here) { float d = (l.transform.position - me).magnitude; if (d < ld) { ld = d; lost = l; } }
+                    var hour = GameObject.Find("hour"); Vector3 goal; Lost lost = null; float ld = g.HourCount == 3 ? 70 : 14; if (g.P.Level < 5 || g.HourCount < 3) foreach (var l in Lost.Here) { float d = (l.transform.position - me).magnitude; if (d < ld) { ld = d; lost = l; } }
                     bool shop = g.HourCount == 3 && traded < 0;
+                    Thing thing = null; float td = 999; Vector3? giver = null; if (Everything) { foreach (var x in Thing.Here) { float d = (x.transform.position - me).magnitude; if (d < td) { td = d; thing = x; } } giver = g.Wanted; }
                     if (hour) goal = hour.transform.position;
+                    else if (g.Crowned && g.Duty != null) { goal = g.Duty.Value; In.BotUse = (goal - me).magnitude < 1.6f && Time.frameCount % 6 == 0; }
                     else if (lost) { goal = lost.transform.position - p.Dir * 1.2f; if (World.I.Solid(goal.x, goal.z)) goal = lost.transform.position; if (p.Touches(lost.transform.position, .4f)) { Shot("lost"); In.BotAttack = true; } }
+                    else if (giver != null) { goal = giver.Value; In.BotUse = (goal - me).magnitude < 1.7f; }
+                    else if (thing && (td < 12 || g.Enemies.Count == 0)) goal = thing.transform.position;
                     else if (shop) { goal = new(World.SmithPos.x + 1.7f, 0, World.SmithPos.y + .2f); if ((goal - me).magnitude < .8f) { In.BotUse = true; } }
                     else
                     {
-                        Enemy n = null; float bd = 999; foreach (var e in g.Enemies) { float d = (e.transform.position - me).magnitude + (e.Site == 2 ? 40 : 0); if (d < bd) { bd = d; n = e; } }
+                        Enemy n = null; float bd = 999; foreach (var e in g.Enemies) { if (!Everything && e.Site >= 10 && e.Site < 20) continue; float d = (e.transform.position - me).magnitude + (e.Site == 2 ? 40 : 0); if (d < bd) { bd = d; n = e; } }
                         goal = n ? n.transform.position : new(30, 0, 64);
                     }
                     In.BotMove = To(me, Route(me, goal)); if (!far && g.HourCount == 1) { far = true; Shot("travel"); }

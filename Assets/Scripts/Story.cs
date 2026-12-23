@@ -78,6 +78,17 @@ public partial class Game
         ("A MEMORY OF AFTERNOON", new[] { "The physician kneels by the pond, washing her hands for longer than they need.", "\"She won't see the dark, sire. When the sun goes, she goes with it.\"", "The king looks at the sun for a long time. You are not supposed to do that." }),
         ("A MEMORY OF EVENING", new[] { "The king climbs the great dial with a hammer.", "\"Then it will not set,\" he says, and breaks off the hand.", "It falls a long way. It lands in the grass. It lies there for a hundred years, wanting to turn." }),
     };
+    static Vector3 Round(Vector2 p, float x, float y, float z, float turn) => Of(p, 0, 0, 1) + Quaternion.Euler(0, turn, 0) * At(x, y, z - 1);
+    /// How far to swing the camera so that no tree stands between it and the people.
+    static float Unblocked(Vector2 site)
+    {
+        foreach (float turn in new[] { 0, 18, -18, 36, -36, 54, -54, 72, -72, 90, -90 })
+        {
+            bool open = true; foreach (var from in new[] { Round(site, .6f, 0, -4.4f, turn), Round(site, 1.2f, 0, -3.4f, turn) }) foreach (float x in new[] { -1.8f, -.9f, 0, .9f, 1.8f }) { var to = Of(site, x, 0, .6f); float len = (to - from).magnitude; for (float d = 0; d < len - .8f && open; d += .25f) { var q = Vector3.Lerp(from, to, d / len); open = !World.I.Solid(q.x, q.z); } }
+            if (open) return turn;
+        }
+        return 0;
+    }
     void Remember(int id, ShadeForm f)
     {
         bool all = HourCount == 3; Scene(Memory()); IEnumerator Memory()
@@ -87,7 +98,7 @@ public partial class Game
             if (id == 0) { var dad = Ghost("father", 2.6f, 2.4f, Vector3.left); var girl = Ghost("pip", 2.6f, 2.4f, Vector3.left); girl.Lift = 1.52f; girl.Act("sit", 1, true); StartCoroutine(Walk(dad, Of(site, -2.5f, 0, 2.4f), .55f)); StartCoroutine(Walk(girl, Of(site, -2.5f, 0, 2.4f), .55f)); }
             else if (id == 1) { var v = Ghost("vesper", .9f, .4f, Vector3.left); v.Act("bowed", 1, true); Ghost("father", -.9f, .3f, Vector3.right).Act("lookup", 1.5f, true); }
             else { var b = Person("father", World.Dial + new Vector2(0, 7.4f)); ghosts.Add(b.gameObject); b.Facing = Vector3.forward; b.Act("forge", 1.4f, false, true); }
-            if (id == 2) Shot(Of(World.Dial, -4.5f, 1.2f, 2.5f), Of(World.Dial, 0, 2, 8), Of(World.Dial, -3, 1.4f, 3.6f), Of(World.Dial, 0, 2, 8.6f), 16); else Shot(Of(site, .6f, 1.7f, -4.4f), Of(site, 0, 1.4f, 2), Of(site, 1.2f, 1.6f, -3), Of(site, 0, 1.3f, 2), 16);
+            if (id == 2) Shot(Of(World.Dial, -4.5f, 1.2f, 2.5f), Of(World.Dial, 0, 2, 8), Of(World.Dial, -3, 1.4f, 3.6f), Of(World.Dial, 0, 2, 8.6f), 16); else { float turn = Unblocked(site); Shot(Round(site, .6f, 1.7f, -4.4f, turn), Of(site, 0, 1.4f, 1), Round(site, 1.2f, 1.6f, -3.4f, turn), Of(site, 0, 1.3f, 1), 16); }
             yield return Pause(2.2f); foreach (var l in Memories[id].text) yield return Line("", l); foreach (var g in ghosts) Destroy(g);
             P.transform.position = me; P.Figure.Rest(); Sun.Day = day; Hud.I.Tinted(false); Hud.I.Fade(); Sfx.Tune("valley"); Cut();
             Talk("AN HOUR RETURNS", $"The sun climbs back a little. You can now wear the shadow of the {f.Name}. {f.Info}", all ? "That was the last one. The gate to the great dial is open, north of the ruins." : $"Change shadows with Q, or with the keys 1 to {P.Forms.Count}.");
@@ -116,7 +127,7 @@ public partial class Game
     void Settle(Body b, Vector3 at, Vector3 face) { b.transform.position = at; b.Facing = face; b.Lift = 0; b.Chatty = false; }
     IEnumerator Fallen()
     {
-        var c = World.Dial; Sfx.Tune(""); king.Act("stagger", 2, true); king.Glow = 0; king.Tint = new Color(1, 1, 1, 1); var k = Boss.transform.position; var away = (P.transform.position - k).normalized; Shot(k + away * 4 + Vector3.up * 1.2f, k + Vector3.up * 1.6f, k + away * 5 + Vector3.up * 1.6f, k + Vector3.up * 1.6f, 3.5f); yield return Pause(2.6f); Hud.I.Fade();
+        var c = World.Dial; Sfx.Tune(""); king.Act("stagger", 2, true); king.Glow = 0; king.Tint = new Color(1, 1, 1, 1); var k = Boss.transform.position; var away = Of(c, 0, 0, 0) - k; away.y = 0; away = away.magnitude > 1 ? away.normalized : Vector3.back; var beside = Vector3.Cross(Vector3.up, away); Settle(P.Figure, k + away * 3.6f + beside * 1.9f, -away); Shot(k + away * 7 - beside * 1.2f + Vector3.up * 1.4f, k + Vector3.up * 1.9f, k + away * 8.2f - beside * .6f + Vector3.up * 2, k + Vector3.up * 1.7f, 3.5f); yield return Pause(2.6f); Hud.I.Fade();
         P.TakeLamp(); Sun.Gloom = .3f; Settle(king, Of(c, 0, 0, 3), Vector3.back); king.Act("kneel", 1, true); Settle(P.Figure, Of(c, 1.7f, 0, -.4f), Vector3.forward); World.I.Gate(false); Settle(child, Of(c, -.2f, 0, -8), Vector3.forward); Settle(vesper, Of(c, -2.6f, 0, -7), Vector3.forward);
         Shot(Of(c, -3, 1.3f, -2.6f), Of(c, 0, 1.5f, 3), .5f); yield return Line("NOON KING", "Do it, then. Put it back. I am so tired of holding it up.");
         Shot(Of(c, -2.6f, 1.5f, -1), Of(c, -.3f, .9f, -7), .6f); StartCoroutine(Walk(child, Of(c, -.1f, 0, .9f), 1.7f)); StartCoroutine(Walk(vesper, Of(c, -2.4f, 0, -2.4f), 1.5f)); Sfx.Tune("memory"); yield return Line("PIP", "You're the man who waves."); yield return Pause(1.4f);
@@ -133,10 +144,11 @@ public partial class Game
         Sun.Day = .97f; Shot(Of(c, 0, 2.4f, -7), Of(c, 0, 2.2f, 4), Of(c, 0, 4.4f, -9.5f), Of(c, 0, 3, 6), 9); yield return Line("", "And after a hundred years of noon, it is suddenly, ordinarily, evening."); Hud.I.Fade();
         // His light goes out. Under it there is only a father.
         king.Visible = false; var dad = Person("father", c + new Vector2(.35f, 2.2f)); dad.Act("sitting", 1, true); dad.Facing = Vector3.back; Settle(child, Of(c, -.35f, 0, 2.1f), Vector3.back); child.Act("sitting", 1, true); Settle(vesper, Of(c, -2.4f, 0, 1.4f), At(1, 0, -.4f)); P.Figure.Rest(); Settle(P.Figure, Of(c, 2.3f, 0, .9f), At(-1, 0, .2f)); foreach (var l in new List<Lamp>(World.I.Lamps)) if (l.Range == 12) World.I.Lamps.Remove(l);
+        var ember = new Lamp { Pos = Of(c, -.6f, 1.1f, .5f), Col = Palette.Gold * 1.1f, Range = 6, Flicker = .15f }; World.I.Lamps.Add(ember);
         Shot(Of(c, -1.6f, 1, -1.4f), Of(c, 0, .75f, 2.2f), .4f); yield return Line("PIP", "There you are."); yield return Line("THE KING", "There I am."); Shot(Of(c, 0, 1.3f, 5.6f), Of(c, 0, 2.4f, -8), Of(c, 0, .8f, 5.4f), Of(c, 0, 8, -10), 7); Sun.Night = 1; yield return Line("PIP", "It isn't scary at all. Look. There's so many of them."); yield return Pause(2);
         Hud.I.Fade(); Hollowed(c); Shot(Of(c, -7, 3.2f, -7.5f), Of(c, 0, 1, 0), Of(c, -5.4f, 2.6f, -7), Of(c, 0, 1.2f, 0), 9); yield return Line("", "All over the valley the shadows come home, and the people come home with them."); yield return Line("", "Somebody lights a lantern. Then everybody does. Nobody sleeps, in case they miss it.");
         Hud.I.Fade(); Shot(Of(c, 1.6f, .9f, -.2f), Of(c, 0, .7f, 2.2f), .3f); yield return Line("THE KING", "She's asleep. Vesper... is she..."); yield return Line("VESPER", "She's breathing. Clear as a bell."); yield return Line("VESPER", "It was that day that was killing her, you old fool. It only needed to end.");
-        Hud.I.Fade(); Sun.Night = 0; Sun.Day = .02f; child.Act("wave", 2.4f, false, true); child.transform.position = Of(c, 0, 0, -3.4f); child.Facing = Vector3.back; dad.Act("lookup", 1, true); dad.transform.position = Of(c, 1, 0, -3); Sun.Day = .12f; Settle(P.Figure, Of(c, -1, 0, -2.8f), Vector3.back);
+        Hud.I.Fade(); World.I.Lamps.RemoveAll(l => l == ember || l.Flicker == .15f); foreach (var l in FindObjectsByType<Body>(FindObjectsSortMode.None)) if (l.name == "lantern") l.Visible = false; Sun.Night = 0; Sun.Day = .2f; child.Act("wave", 2.4f, false, true); child.transform.position = Of(c, 0, 0, -3.4f); child.Facing = Vector3.back; dad.Act("lookup", 1, true); dad.transform.position = Of(c, 1, 0, -3); Sun.Snap(); Settle(P.Figure, Of(c, -1, 0, -2.8f), Vector3.back);
         Shot(Of(c, .2f, .9f, -7.4f), Of(c, 0, 1.2f, -2), Of(c, .2f, 2.6f, -9.4f), Of(c, 0, 2.6f, 2), 10); yield return Line("", "And in the morning, there is a morning."); yield return Line("PIP", "Papa! Papa, I'm NINE!"); yield return Pause(1.6f); Finish("DAYBREAK", "The Hours turn again. Every shadow in the valley came home.");
     }
     void Hollowed(Vector2 c) { int i = 0; foreach (var (k, x, z) in new[] { ("farmer", -3.6f, -2f), ("weaver", -4.4f, -.4f), ("miller", 3.8f, -2.2f), ("smith", 4.6f, -.2f), ("weaver", 2.6f, -3.8f), ("farmer", -2f, -4f) }) { var b = Person(k, c + new Vector2(x, z)); b.Chatty = false; b.Facing = At(-x, 0, 2 - z); b.Act(i++ % 2 == 0 ? "lookup" : "wave", 2.6f, i % 2 == 1, i % 2 == 0); var l = Person("lantern", c + new Vector2(x * .82f, z * .82f)); World.I.Lamps.Add(new Lamp { Pos = l.transform.position + Vector3.up * .5f, Col = Palette.Gold * 1.5f, Range = 5, Flicker = .15f }); } }

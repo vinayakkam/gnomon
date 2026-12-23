@@ -9,7 +9,7 @@ public class World : MonoBehaviour
     public const int W = 60, H = 78;
     public static World I;
     public static readonly Vector2 Village = new(30, 12), Cross = new(30, 29), Grove = new(11, 32), Pond = new(49, 32), Ruins = new(30, 49), Dial = new(30, 67);
-    public static readonly Vector2 VesperPos = new(30, 14.5f), ChildPos = new(25.5f, 9.5f);
+    public static readonly Vector2 VesperPos = new(30, 14.5f), ChildPos = new(25.5f, 9.5f), SmithPos = new(23, 11.8f);
     static readonly (Vector2 c, float r)[] rooms = { (Village, 9.8f), (Cross, 6.5f), (Grove, 7.5f), (Pond, 7.8f), (Ruins, 7), (Dial, 9.2f) };
 
     readonly bool[,] solid = new bool[W, H]; public readonly List<Lamp> Lamps = new();
@@ -79,7 +79,7 @@ public class World : MonoBehaviour
         }
         S("column").Hex(V(24.6f, 4.3f, 46.6f), V(25.5f, 4.3f, 46.6f), V(25.5f, 4.3f, 51.6f), V(24.6f, 4.3f, 51.6f), V(24.6f, 4.8f, 46.6f), V(25.5f, 4.8f, 46.6f), V(25.5f, 4.8f, 51.6f), V(24.6f, 4.8f, 51.6f));
         for (int i = 0; i < 9; i++) { float a = R(0, 6.28f), d = R(5.6f, 7), x = Ruins.x + Mathf.Cos(a) * d, z = Ruins.y + Mathf.Sin(a) * d; if (Mathf.Abs(x - 30) > 2.5f) S("column").Blob(V(x, .1f, z), V(R(.25f, .5f), R(.2f, .35f), R(.25f, .5f)), 7, .3f, i); }
-        GreatDial();
+        GreatDial(); Forge();
         for (int i = 0; i < 6; i++) { float x = 22.5f + i; S("beam").Tube(6, (V(x, -.1f, 5.5f), .06f, .06f), (V(x + R(-.04f, .04f), R(.95f, 1.1f), 5.5f), .05f, .05f)); if (i < 5) { S("beam").Tube(5, (V(x, .8f, 5.5f), .035f, .035f), (V(x + 1, R(.74f, .86f), 5.5f), .035f, .035f)).Tube(5, (V(x, .42f, 5.5f), .035f, .035f), (V(x + 1, R(.36f, .48f), 5.5f), .035f, .035f)); solid[(int)x, 5] = true; } }
         foreach (var (x, z) in new[] { (25.6f, 14.6f), (26.2f, 15.2f), (34.4f, 10.6f), (40.4f, 15.6f) }) { S("wood").Tube(12, (V(x, 0, z), .24f, .24f), (V(x, .2f, z), .3f, .3f), (V(x, .5f, z), .3f, .3f), (V(x, .7f, z), .25f, .25f)); S("brass").Tube(12, (V(x, .14f, z), .285f, .285f), (V(x, .2f, z), .305f, .305f)).Tube(12, (V(x, .5f, z), .305f, .305f), (V(x, .56f, z), .29f, .29f)); Block(x - .2f, z - .2f, x + .2f, z + .2f); }
         // The ward across the north road.
@@ -96,9 +96,31 @@ public class World : MonoBehaviour
         float x = Dial.x, z = Dial.y; Vector3 P(float a, float r, float y) => V(x + Mathf.Cos(a) * r, y, z + Mathf.Sin(a) * r);
         void Ring(string mat, float r0, float r1, float y, float a0 = 0, float a1 = Mathf.PI * 2, int n = 48) { for (int i = 0; i < n; i++) { float a = Mathf.Lerp(a0, a1, i / (float)n), b = Mathf.Lerp(a0, a1, (i + 1) / (float)n); S(mat).Face(P(a, r0, y), P(b, r0, y), P(b, r1, y), P(a, r1, y)); } }
         S("slab").Face(V(x - 6, .02f, z - 6), V(x + 6, .02f, z - 6), V(x + 6, .02f, z + 6), V(x - 6, .02f, z + 6)); Ring("slab", 5.8f, 8.4f, .022f); Ring("brass", 8.2f, 8.45f, .035f); Ring("brass", 4.3f, 4.42f, .035f); Ring("brass", 0, .7f, .035f, 0, Mathf.PI * 2, 20);
-        for (int i = 0; i < 12; i++) { float a = i / 12f * Mathf.PI * 2, w = i % 3 == 0 ? .05f : .025f; Ring("brass", 5.4f, 7.7f, .036f, a - w, a + w, 2); if (Mathf.Sin(a) > -.4f) { var p = P(a, 9.9f, 0); Pillar(p.x, p.z, 4.2f, .42f, i % 4 != 2); } }
+        for (int i = 0; i < 12; i++) { float a = i / 12f * Mathf.PI * 2, w = i % 3 == 0 ? .05f : .025f; Ring("brass", 7.45f, 8.2f, .036f, a - w, a + w, 2); Ring("brass", 4.42f, 5.5f, .036f, a - w * .7f, a + w * .7f, 2); if (Mathf.Sin(a) > -.4f) { var p = P(a, 9.9f, 0); Pillar(p.x, p.z, 4.2f, .42f, i % 4 != 2); } }
+        // Twelve engraved numerals, readable from the middle of the dial.
+        string[] roman = { "XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI" };
+        for (int i = 0; i < 12; i++)
+        {
+            float a = Mathf.PI / 2 - i / 12f * Mathf.PI * 2; Vector3 o = V(Mathf.Cos(a), 0, Mathf.Sin(a)), r = V(o.z, 0, -o.x), at = V(x, .037f, z) + o * 6.55f; float w = 0; foreach (char ch in roman[i]) w += ch == 'I' ? .24f : .5f; float p = -w / 2;
+            void Stroke(float x0, float x1) { Vector3 b = at + r * x0 - o * .42f, t = at + r * x1 + o * .42f, h = r * .05f; S("brass").Face(b - h, b + h, t + h, t - h); }
+            foreach (char ch in roman[i]) { if (ch == 'I') { Stroke(p + .12f, p + .12f); p += .24f; } else { if (ch == 'V') { Stroke(p + .25f, p + .06f); Stroke(p + .25f, p + .44f); } else { Stroke(p + .06f, p + .44f); Stroke(p + .44f, p + .06f); } p += .5f; } }
+        }
         // The gnomon itself: a great leaning blade of stone edged in brass.
         float b0 = z + 9.6f; S("column").Hex(V(x - .7f, -.5f, b0), V(x + .7f, -.5f, b0), V(x + .7f, -.5f, b0 + 9), V(x - .7f, -.5f, b0 + 9), V(x - .25f, 1.4f, b0), V(x + .25f, 1.4f, b0), V(x + .25f, 13, b0 + 9), V(x - .25f, 13, b0 + 9)); S("brass").Hex(V(x - .3f, 1.3f, b0 - .1f), V(x + .3f, 1.3f, b0 - .1f), V(x + .3f, 12.9f, b0 + 9), V(x - .3f, 12.9f, b0 + 9), V(x - .2f, 1.7f, b0 - .15f), V(x + .2f, 1.7f, b0 - .15f), V(x + .2f, 13.4f, b0 + 9), V(x - .2f, 13.4f, b0 + 9));
+    }
+
+    /// Bram's open forge: a stone hearth with a chimney, a lean-to roof, an anvil, a trough and a rack of tools.
+    void Forge()
+    {
+        float x = 20.6f, z = 11.2f; S("stone").Box(V(x - .7f, -.1f, z - .5f), V(x + .6f, .8f, z + .9f)).Box(V(x - .7f, .8f, z - .5f), V(x - .35f, 1.7f, z + .9f)).Box(V(x - .7f, 1.65f, z - .5f), V(x + .35f, 2, z + .9f)).Box(V(x - .65f, 2, z - .2f), V(x - .05f, 3.5f, z + .6f)).Box(V(x - .73f, 3.45f, z - .28f), V(x + .03f, 3.62f, z + .68f));
+        S("coals").Blob(V(x + .12f, .82f, z + .2f), V(.4f, .13f, .5f), 8, .35f, 4); Lamps.Add(new Lamp { Pos = V(x + .6f, 1.3f, z + .2f), Col = Palette.Ember * 1.7f, Range = 6, Flicker = .3f });
+        // Anvil on a stump, in front of the smith.
+        float ax = SmithPos.x, az = SmithPos.y - .75f; S("wood").Tube(10, (V(ax, -.05f, az), .27f, .27f), (V(ax, .5f, az), .23f, .23f)); S("iron").Mid(V(ax, .56f, az), V(.42f, .1f, .24f)).Mid(V(ax, .67f, az), V(.22f, .14f, .16f)).Mid(V(ax, .8f, az), V(.56f, .14f, .24f)).Hex(V(ax + .28f, .76f, az - .08f), V(ax + .52f, .82f, az - .02f), V(ax + .52f, .82f, az + .02f), V(ax + .28f, .76f, az + .08f), V(ax + .28f, .87f, az - .08f), V(ax + .52f, .87f, az - .02f), V(ax + .52f, .87f, az + .02f), V(ax + .28f, .87f, az + .08f)); S("coals").Mid(V(ax - .05f, .885f, az), V(.24f, .03f, .06f));
+        // Lean-to.
+        foreach (float pz in new[] { z - .9f, z + 1.3f }) S("beam").Tube(6, (V(x + 1.3f, -.1f, pz), .08f, .08f), (V(x + 1.3f, 2.25f, pz), .07f, .07f)); S("beam").Tube(5, (V(x + 1.3f, 2.22f, z - 1.2f), .07f, .07f), (V(x + 1.3f, 2.22f, z + 1.6f), .07f, .07f)); Vector3 a = V(x + 1.6f, 2.2f, z - 1.3f), b = V(x + 1.6f, 2.2f, z + 1.7f), c = V(x - .2f, 2.95f, z + 1.7f), d = V(x - .2f, 2.95f, z - 1.3f), u = V(0, .13f, 0); S("roof").Hex(a, b, c, d, a + u, b + u, c + u, d + u);
+        // Trough and tools.
+        S("wood").Box(V(x + .1f, 0, z - 1.35f), V(x + 1.1f, .42f, z - .85f)); S("glass_dark").Box(V(x + .16f, .38f, z - 1.29f), V(x + 1.04f, .43f, z - .91f)); foreach (float k in new[] { 0f, .22f, .44f }) { S("wood").Tube(5, (V(x - .33f, 1, z + .15f + k), .025f, .025f), (V(x - .33f, 1.5f, z + .15f + k), .025f, .025f)); S("iron").Mid(V(x - .32f, 1.5f, z + .15f + k), V(.09f, .1f, .18f)); }
+        Block(x - .7f, z - .5f, x + .6f, z + .9f); Block(ax - .3f, az - .3f, ax + .3f, az + .3f);
     }
 
     void House(float x, float z, float w, float d)

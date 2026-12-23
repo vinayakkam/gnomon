@@ -142,6 +142,7 @@ public partial class Game : MonoBehaviour
             if (State == GameState.Playing) { var m = In.Look; Yaw += m.x; pitch = Mathf.Clamp(pitch - m.y, -4, 62); }
             want = P.transform.position + Vector3.up * (Boss ? 1.9f : Guard ? 1.6f : 1.35f); look = Vector3.Lerp(look, want, 1 - Mathf.Exp(-11 * dt)); if (Boss) dist = 8.6f; else if (Guard) dist = 7.6f;
         }
+        if (World.Indoors(P.transform.position)) dist = Mathf.Min(dist, 5);
         var rot = Quaternion.Euler(pitch, Yaw, 0); var at = look + rot * new Vector3(State == GameState.Title ? -.95f : .45f, 0, 0); var back = rot * Vector3.back;
         // Come closer when a hillside is in the way.
         float free = dist; for (float d = .8f; d <= dist; d += .2f) { var q = at + back * d; if (q.y < World.I.Height(q.x, q.z) + .55f || Boss && d > 3.6f && new Vector2(q.x - World.Dial.x, q.z - World.Dial.y).magnitude > 9.2f) { free = Mathf.Max(.8f, d - .2f); break; } }

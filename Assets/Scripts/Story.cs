@@ -7,13 +7,14 @@ using UnityEngine;
 public partial class Game
 {
     // ---------- the film camera ----------
-    Vector3 camA, camB, lookA, lookB; float camT, camLen = 1; bool filming, skip; int endChoice = -1;
+    Vector3 camA, camB, lookA, lookB; float camT, camLen = 1; bool filming, skip; public bool Filming => filming; int endChoice = -1;
     /// Moves the camera from a to b while it looks from la to lb.
     void Shot(Vector3 a, Vector3 la, Vector3 b, Vector3 lb, float time) { camA = a; camB = b; lookA = la; lookB = lb; camT = 0; camLen = time; zoom = 52; }
     float zoom = 52;
     void Shot(Vector3 a, Vector3 la, float drift = .4f) => Shot(a, la, a + (la - a).normalized * drift, la, 8);
     void Film()
     {
+        if (P && P.Figure && (bare || Body.Regal >= 2)) P.Figure.HoldLamp(false);
         camT += Time.unscaledDeltaTime / camLen; float k = Mathf.Clamp01(camT); k = k * k * (3 - 2 * k); var at = Vector3.Lerp(camA, camB, k); var to = Vector3.Lerp(lookA, lookB, k); cam.fieldOfView = zoom; float hand = Time.unscaledTime * .35f; at += new Vector3(Mathf.PerlinNoise(hand, 3) - .5f, Mathf.PerlinNoise(7, hand) - .5f, 0) * .07f; at.y = Mathf.Max(at.y, World.I.Height(at.x, at.z) + .4f); var rot = Quaternion.LookRotation(to - at);
         cam.transform.SetPositionAndRotation(at + Shaken(rot), rot); Shader.SetGlobalVector("_Focus", at + Vector3.up * 60); look = P.transform.position + Vector3.up;
     }
@@ -21,6 +22,8 @@ public partial class Game
     /// Shows one line and waits until it has been read or passed.
     IEnumerator Line(string who, string text)
     {
+        // Long speeches are shown a few sentences at a time.
+        if (text.Length > 118) { int cut = text.LastIndexOf(". ", 118); if (cut < 30) cut = text.IndexOf(". "); if (cut > 0) { yield return Line(who, text[..(cut + 1)]); yield return Line(who, text[(cut + 2)..]); yield break; } }
         if (skip) yield break; Hud.I.Caption(who, text); if (who != "") Sfx.Play("talk"); yield return null;
         for (float t = 0; t < 1.9f + text.Length * .058f; t += Time.deltaTime) { if (In.Pause) skip = true; if (skip || t > .25f && (In.Use || In.Attack)) break; yield return null; } Hud.I.Caption("", "");
     }
@@ -29,7 +32,7 @@ public partial class Game
         while (!skip) { var d = to - who.transform.position; d.y = 0; if (d.magnitude < .06f) break; who.Facing = d; who.transform.position += Vector3.ClampMagnitude(d.normalized * speed * Time.deltaTime, d.magnitude); yield return null; } who.transform.position = new(to.x, 0, to.z);
     }
     void Scene(IEnumerator s) { skip = false; filming = true; Hud.I.Prompt = ""; Set(GameState.Scene); StartCoroutine(s); }
-    void Cut() { filming = false; Hud.I.Caption("", ""); }
+    void Cut() { filming = bare = false; if (P && P.Figure) P.Figure.HoldLamp(!P.LampOut); Hud.I.Caption("", ""); }
     static Vector3 At(float x, float y, float z) => new(x, y, z);
     static Vector3 Of(Vector2 p, float x, float y, float z) => new(p.x + x, y, p.y + z);
 

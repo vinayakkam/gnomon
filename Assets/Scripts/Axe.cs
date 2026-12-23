@@ -60,11 +60,19 @@ public partial class Player
         var at = axe.transform.position; if (Random.value < .15f) Fx.Bit(at + Random.insideUnitSphere, Bolt, 1.3f, .06f); pulse -= Time.deltaTime; if (pulse > 0) return; pulse = 1.5f; int n = 0;
         foreach (var e in Game.I.Enemies.ToArray()) if (e && n < 3 && (e.transform.position - at).magnitude < 6) { n++; var to = e.transform.position; Storm.Bolt(at + Vector3.up * .9f, to + Vector3.up * .8f, .55f); e.Hurt(Force(.8f), Vector3.zero, 1); Fx.Burst(to + Vector3.up, 10, 4, Bolt, Palette.GoldLight); } if (n > 0) { Sfx.Play("thunder", .4f); Storm.Ring(at + Vector3.down * .5f, 3, Bolt); }
     }
+    /// Out of the hand, head first and dead straight, back to the place it chose.
+    public void SendHome(Vector3 window, System.Action there) => StartCoroutine(Leaving(window, there));
+    IEnumerator Leaving(Vector3 window, System.Action there)
+    {
+        Flying = true; body.Act("hail", .9f); Loose(transform.position + Vector3.up * 2.4f); Equip(Mathf.Max(0, Arms.Find(a => a != 4))); Storm.Ring(transform.position, 3, Bolt); Sfx.Play("charge", .6f); float t = 0, spark = 0;
+        while (Live && axe) { float dt = Time.deltaTime; t += dt; spark -= dt; var at = Vector3.MoveTowards(axe.transform.position, window, (10 + t * 30) * dt); var on = window - at; if (on.magnitude < .5f) break; axe.transform.SetPositionAndRotation(at, Quaternion.LookRotation(on)); shine.Pos = at; if (spark <= 0 && dt > 0) { spark = .06f; Storm.Beam(at - on.normalized * 4, at, Bolt, .05f); } yield return null; }
+        Home(); there();
+    }
     /// Wherever it is, it comes. If it is nowhere, it comes out of the sky.
     void Call() => StartCoroutine(Answer());
     IEnumerator Answer()
     {
-        bool stood = Planted; Flying = true; planted = false; Equip(4); body.Away = true; body.Act("hail", .9f); Sfx.Play("charge", .6f); var from = transform.position + new Vector3(Random.Range(-6f, 6), 17, Random.Range(-6f, 6)); if (!stood) { Storm.Dark(1); Loose(from); }
+        bool stood = Planted; Flying = true; planted = false; Equip(4); body.Away = true; body.Act("hail", .9f); Sfx.Play("charge", .6f); var from = transform.position + new Vector3(Random.Range(-6f, 6), 17, Random.Range(-6f, 6)); if (!stood) { Storm.Dark(1); Loose(Game.I.Calling(from)); }
         float spin = 0, t = 0, way = (axe.transform.position - transform.position).magnitude; if (stood) { Storm.Ring(axe.transform.position, 3, Bolt); Fx.Burst(axe.transform.position, 20, 5, Palette.PathDark, Bolt); if (way > 26) axe.transform.position = transform.position + (axe.transform.position - transform.position).normalized * 26 + Vector3.up * 7; } var struck = new HashSet<Enemy>();
         while (Live && axe) { float dt = Time.deltaTime; t += dt; spin += dt * 1400; var to = transform.position + Vector3.up * 1.9f; var at = Vector3.MoveTowards(axe.transform.position, to, (16 + t * 42) * dt); if ((at - to).magnitude < .45f) break; axe.transform.SetPositionAndRotation(at, Quaternion.Euler(0, spin, 0) * Quaternion.Euler(0, 0, 90)); shine.Pos = at; Fx.Bit(at, Bolt, 1.4f, .07f); if (dt > 0 && at.y < 3) Strikes(at, .95f, 1.1f, struck, Vector3.zero); yield return null; }
         Catch(); body.Armed = 1.4f; var me = transform.position; Storm.Bolt(me + Vector3.up * 17, me + Vector3.up * 2.5f, 1.3f); Storm.Ring(me, 3.5f, Bolt); Sfx.Play("thunder", .7f);

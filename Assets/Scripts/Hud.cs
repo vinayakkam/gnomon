@@ -175,22 +175,22 @@ public class Hud : MonoBehaviour
         press = PixelText.Make(title, C, new(0, .5f), new(-218, -122), Palette.GoldLight); press.Set("W/S move  A/D change  SPACE pick");
     }
 
-    readonly PixelText[] menu = new PixelText[7]; readonly Image[] spots = new Image[7]; PixelText keys; bool showKeys; int at;
+    readonly PixelText[] menu = new PixelText[10]; readonly Image[] spots = new Image[10]; PixelText keys; bool showKeys; int at;
     static string Level(float v) => v <= 0 ? "OFF" : new string('#', Mathf.RoundToInt(v * 10)).PadRight(10, '-');
     static void Louder(ref float v, float d) { v = Mathf.Clamp01(Mathf.Round((v + d) * 10) / 10); Sfx.Keep(); Sfx.Play("pickup"); }
     /// The main menu. Keyboard, mouse and gamepad all work.
     void Menu()
     {
         var g = Game.I; if (In.BotAny) { g.NewGame(); return; } bool saved = Game.Saved, click = In.Clicked;
-        var s = new[] { "NEW GAME", saved ? "CONTINUE YOUR REIGN" : "", "HERO    < " + Player.Heroes[Body.Hero].name[4..] + " >", "MUSIC   < " + Level(Sfx.Music) + " >", "SOUND   < " + Level(Sfx.Effects) + " >", "CONTROLS", "QUIT" };
+        var s = new[] { "NEW GAME", saved ? "CONTINUE YOUR REIGN" : "", "HERO    < " + Player.Heroes[Body.Hero].name[4..] + " >", "MUSIC   < " + Level(Sfx.Music) + " >", "SOUND   < " + Level(Sfx.Effects) + " >", "CONTROLS", "FORGE, THRONE AND MASK", "TRY THE AXE", "FIGHT THE EMPRESS", "QUIT" };
         if (showKeys) { foreach (var m in menu) m.Set(""); keys.gameObject.SetActive(true); if (In.Use || In.Attack || In.Pause) { showKeys = false; Sfx.Play("click"); } return; }
         keys.gameObject.SetActive(false); int go = (In.Down ? 1 : 0) - (In.Up ? 1 : 0); if (go != 0) { do at = (at + go + s.Length) % s.Length; while (s[at] == ""); Sfx.Play("click"); }
-        for (int i = 0, line = 0; i < s.Length; i++) if (s[i] != "") { float y = 40 - line++ * 17; spots[i].rectTransform.anchoredPosition = new(-226, y); ((RectTransform)menu[i].transform).anchoredPosition = new(-218, y); }
+        for (int i = 0, line = 0; i < s.Length; i++) if (s[i] != "") { float y = 48 - line++ * 15; spots[i].rectTransform.anchoredPosition = new(-226, y); ((RectTransform)menu[i].transform).anchoredPosition = new(-218, y); }
         bool over = false; for (int i = 0; i < s.Length; i++) if (s[i] != "" && In.Over(spots[i].rectTransform)) { over = true; if (In.Moved) at = i; }
         for (int i = 0; i < s.Length; i++) { menu[i].Set((i == at ? "> " : "  ") + s[i]); menu[i].Col = i == at ? Palette.Gold : Palette.Plaster; spots[i].color = i == at ? Palette.Gold.A(.13f) : Palette.Clear; }
         int d = In.Left ? -1 : In.Right ? 1 : 0; bool ok = In.Use || In.Attack && (!click || over); if (d == 0 && ok && at is 2 or 3 or 4 && ok) d = 1;
         if (d != 0 && at == 2) g.Pick(d < 0 ? 2 : 1); if (d != 0 && at == 3) { if (ok && Sfx.Music >= 1) Sfx.Music = -.1f; Louder(ref Sfx.Music, d * .1f); } if (d != 0 && at == 4) { if (ok && Sfx.Effects >= 1) Sfx.Effects = -.1f; Louder(ref Sfx.Effects, d * .1f); }
-        if (!ok) return; if (at == 0) g.NewGame(); if (at == 1) g.Continue(); if (at == 5) { showKeys = true; Sfx.Play("click"); } if (at == 6) Application.Quit();
+        if (!ok) return; if (at == 0) g.NewGame(); if (at == 1) g.Continue(); if (at == 5) { showKeys = true; Sfx.Play("click"); } if (at == 6) g.TryStory(); if (at == 7) g.Try(false); if (at == 8) g.Try(true); if (at == 9) Application.Quit();
     }
 
     public void Fade() { StopCoroutine(nameof(FadeIn)); StartCoroutine(nameof(FadeIn)); }

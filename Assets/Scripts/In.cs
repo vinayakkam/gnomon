@@ -1,0 +1,57 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// Keyboard, mouse and gamepad in one place.
+public static class In
+{
+#if GNOMON_TEST
+    public static Vector2 BotMove; public static bool BotAttack, BotDash, BotLamp, BotUse, BotAny; public static int BotNum = -1;
+    static Keyboard K => null; static Mouse M => null; static Gamepad G => null;   // the test player must not react to whoever is at the desk
+#else
+    const bool BotAttack = false, BotDash = false, BotLamp = false, BotUse = false, BotAny = false; const int BotNum = -1;
+    static Vector2 BotMove => Vector2.zero;
+    static Keyboard K => Keyboard.current; static Mouse M => Mouse.current; static Gamepad G => Gamepad.current;
+#endif
+    static bool Key(params Key[] keys) { if (K != null) foreach (var k in keys) if (K[k].wasPressedThisFrame) return true; return false; }
+
+    public static Vector2 Move
+    {
+        get
+        {
+            var v = Vector2.zero;
+            if (K != null)
+            {
+                if (K.wKey.isPressed || K.upArrowKey.isPressed) v.y++; if (K.sKey.isPressed || K.downArrowKey.isPressed) v.y--;
+                if (K.dKey.isPressed || K.rightArrowKey.isPressed) v.x++; if (K.aKey.isPressed || K.leftArrowKey.isPressed) v.x--;
+            }
+            if (G != null) v += G.leftStick.ReadValue();
+            return v;
+        }
+    }
+    /// The direction to walk in, seen from the camera.
+    public static Vector3 Walk(float yaw)
+    {
+        var v = Vector2.ClampMagnitude(Move, 1); return Quaternion.Euler(0, yaw, 0) * new Vector3(v.x, 0, v.y) + new Vector3(BotMove.x, 0, BotMove.y);
+    }
+    /// How far to turn the camera, in degrees.
+    public static Vector2 Look
+    {
+        get
+        {
+            var v = Vector2.zero; if (M != null && Cursor.lockState == CursorLockMode.Locked) v += M.delta.ReadValue() * .11f;
+            if (G != null) v += G.rightStick.ReadValue() * 150 * Time.unscaledDeltaTime; return v;
+        }
+    }
+    public static bool Attack => BotAttack || Key(UnityEngine.InputSystem.Key.Space, UnityEngine.InputSystem.Key.J) || M != null && M.leftButton.wasPressedThisFrame || G != null && G.buttonWest.wasPressedThisFrame;
+    public static bool Dash => BotDash || Key(UnityEngine.InputSystem.Key.LeftShift, UnityEngine.InputSystem.Key.K) || G != null && G.buttonSouth.wasPressedThisFrame;
+    public static bool Lamp => BotLamp || Key(UnityEngine.InputSystem.Key.F, UnityEngine.InputSystem.Key.L) || M != null && M.rightButton.wasPressedThisFrame || G != null && G.buttonNorth.wasPressedThisFrame;
+    public static bool Use => BotUse || Key(UnityEngine.InputSystem.Key.E, UnityEngine.InputSystem.Key.Enter) || G != null && G.buttonEast.wasPressedThisFrame;
+    public static bool Cycle => Key(UnityEngine.InputSystem.Key.Q, UnityEngine.InputSystem.Key.Tab) || G != null && G.rightShoulder.wasPressedThisFrame;
+    public static bool Pause => Key(UnityEngine.InputSystem.Key.Escape, UnityEngine.InputSystem.Key.P) || G != null && G.startButton.wasPressedThisFrame;
+    public static bool Num(int i) => BotNum == i || K != null && K[UnityEngine.InputSystem.Key.Digit1 + i].wasPressedThisFrame;
+    public static bool Any => BotAny || K != null && K.anyKey.wasPressedThisFrame || M != null && M.leftButton.wasPressedThisFrame || G != null && (G.buttonSouth.wasPressedThisFrame || G.startButton.wasPressedThisFrame);
+    public static bool Left => Key(UnityEngine.InputSystem.Key.A, UnityEngine.InputSystem.Key.LeftArrow) || G != null && G.dpad.left.wasPressedThisFrame;
+    public static bool Right => Key(UnityEngine.InputSystem.Key.D, UnityEngine.InputSystem.Key.RightArrow) || G != null && G.dpad.right.wasPressedThisFrame;
+    public static bool Up => Key(UnityEngine.InputSystem.Key.W, UnityEngine.InputSystem.Key.UpArrow) || G != null && G.dpad.up.wasPressedThisFrame;
+    public static bool Down => Key(UnityEngine.InputSystem.Key.S, UnityEngine.InputSystem.Key.DownArrow) || G != null && G.dpad.down.wasPressedThisFrame;
+}

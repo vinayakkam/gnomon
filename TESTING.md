@@ -4,12 +4,12 @@ Test build: `Setup.BuildTest`, then `TestBuild/Gnomon.exe -shots <folder>` with 
 `-look` (tour, starts with the opening scene), `-stills` (castle and axe pictures, no scenes), `-king`, `-reign`,
 `-forge`, `-mask`, `-siege`, and `-gentle` for the second choice at the end. The test player ignores the keyboard.
 
-Shorter runs: `-throne` (forge, throne and mask in one piece) and `-trial` (axe practice). `-film` records each scene as a video.
+Shorter runs: `-throne` (the forge to The End in one piece), `-finale` (the last scenes, then playing on) and `-trial` (axe practice). `-film` records each scene as a video.
 
 ## Seen working
 - [x] Compiles and builds in Unity 6000.6.
 - [x] The Noon King can be beaten, and the game restarts after an ending.
-- [x] The forge, mask and final battle scenes run to their end, and both last endings are reached.
+- [x] The forge, mask and final battle scenes run to their end, and the ending is reached.
 - [x] The axe is thrown, planted, called back and used in a fight, and the evening road falls on enemies.
 - [x] The flight from the forge to the castle, the crowning and the scene on the throne.
 - [x] The Empress fights through all three phases, and she can beat the test player.

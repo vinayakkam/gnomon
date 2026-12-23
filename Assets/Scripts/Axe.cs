@@ -11,7 +11,7 @@ public partial class Player
 
     void Axe()
     {
-        if (!Arms.Contains(4)) return;
+        if (!Arms.Contains(4) || busy) return;
         if (In.Throw) { if (Flying) back = true; else if (Planted || Arm != 4) Call(); else StartCoroutine(Fly()); }
         else if (In.Plant && Arm == 4 && !Flying) StartCoroutine(Stand());
         else if (In.Road && Arm == 4 && !Flying) Game.I.OpenRoad();
@@ -42,7 +42,7 @@ public partial class Player
             float dt = Time.deltaTime; spin += dt * 1250; var at = axe.transform.position;
             if (!home) { float v = Mathf.Lerp(20, 5, gone / far) * dt; at += aim * v; gone += v; if (gone >= far - .2f || back || World.I.Solid(at.x, at.z)) { home = true; struck.Clear(); Sfx.Play("dash", .6f); } }
             else { late += dt; var to = transform.position + Vector3.up * 1.1f; at = Vector3.MoveTowards(at, to, (12 + late * 26) * dt); if ((at - to).magnitude < .5f) break; }
-            axe.transform.SetPositionAndRotation(at, Quaternion.Euler(0, spin, 0) * Quaternion.Euler(0, 0, 90)); shine.Pos = at; Fx.Bit(at + Random.insideUnitSphere * .5f, Bolt, 1.4f, .06f); if (dt > 0) Strikes(at, .95f, home ? .95f : 1.25f, struck, home ? Vector3.zero : aim * 5); yield return null;
+            axe.transform.SetPositionAndRotation(at, Quaternion.Euler(0, spin, 0) * Quaternion.Euler(0, 0, 90)); shine.Pos = at; Fx.Bit(at + Random.insideUnitSphere * .5f, Bolt, 1.4f, .06f); if (dt > 0) Strikes(at, .95f, home ? 1.4f : 1.8f, struck, home ? Vector3.zero : aim * 5); yield return null;
         }
         Catch();
     }

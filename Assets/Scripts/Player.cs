@@ -26,7 +26,7 @@ public class Weapon
         new() { Name = "HALF-SHEARS", Power = "SNIP", Info = "Cuts straight through a whole line of them.", Damage = .66f, Cooldown = .56f, Long = .88f, Width = 1.05f, Knock = .5f, Rest = 5, Swing = .28f },
         new() { Name = "PENDULUM", Power = "TOLL", Info = "Strikes the ground like a bell.", Damage = 1.8f, Cooldown = 1.65f, Long = .95f, Width = 1.35f, Knock = 2, Swing = .66f, Trail = Palette.Gold },
         new() { Name = "SUN SPEAR", Power = "DAYBREAK", Info = "Throws a line of sunlight eleven metres long.", Damage = 1.02f, Cooldown = 1.1f, Long = 1.4f, Width = .75f, Knock = 1.1f, Swing = .46f, Trail = Palette.GoldLight },
-        new() { Name = "SKYCLEAVER", Power = "CALL THE STORM", Info = "Lightning for everything in sight.", Damage = 1.6f, Cooldown = 1.15f, Long = 1.1f, Width = 1.25f, Knock = 1.8f, Rest = 11, Swing = .52f, Trail = new(1, .72f, .25f) },
+        new() { Name = "SKYCLEAVER", Power = "CALL THE STORM", Info = "Blasts, earthquakes and lightning for everything in sight.", Damage = 2.3f, Cooldown = .95f, Long = 1.25f, Width = 1.45f, Knock = 2, Rest = 7, Swing = .48f, Trail = new(1, .72f, .25f) },
         new() { Name = "OATHKEEPER", Power = "LAST WATCH", Info = "One wide blow that also mends you.", Damage = 1.4f, Cooldown = 1.28f, Long = 1.12f, Width = 1.6f, Knock = 1.5f, Rest = 9, Swing = .56f, Trail = new(1, .45f, .4f) },
     };
 }
@@ -49,7 +49,7 @@ public partial class Player : MonoBehaviour
     public bool LampOut { get; private set; }
     public float LampRange => 5.5f + Brighter * 1.5f;
     public float Reach => Length * (1 + .18f * Taller) * Shade.Long * Held.Long;
-    public bool Invulnerable => dash > 0 || hurt > 0; public bool Dashing => dash > -.08f; float Wide => Shade.Width * Held.Width; float Pace => 4.6f + .7f * Swift + (Body.Hero == 1 ? .6f : Body.Hero == 2 ? -.35f : 0);
+    public bool Invulnerable => dash > 0 || hurt > 0 || aloft; public bool Dashing => dash > -.08f; float Wide => Shade.Width * Held.Width; float Pace => 4.6f + .7f * Swift + (Body.Hero == 1 ? .6f : Body.Hero == 2 ? -.35f : 0);
 
     Body body, lampBody; readonly List<Body> shades = new(); readonly Lamp glow = new() { Range = 0 };
     Vector3 face = Vector3.back, vel, knock; float dash, dashWait, wait, hurt, strike, rawLen = 2; Vector3 rawDir = Vector3.forward;
@@ -88,9 +88,9 @@ public partial class Player : MonoBehaviour
             if (In.Lamp) ToggleLamp();
             if (In.Cycle && Forms.Count > 1) Wear((Form + 1) % Forms.Count);
             for (int i = 0; i < Forms.Count; i++) if (In.Num(i) && i != Form) Wear(i);
-            Axe(); if (In.Swap && Arms.Count > 1 && !Flying) { int next = Arms[(Arms.IndexOf(Arm) + 1) % Arms.Count]; if (next == 4 && Planted) Call(); else Equip(next); }
+            Axe(); Wrath(); if (In.Swap && Arms.Count > 1 && !Flying && !busy) { int next = Arms[(Arms.IndexOf(Arm) + 1) % Arms.Count]; if (next == 4 && Planted) Call(); else Equip(next); }
             if (In.Attack) wants = .22f; wants -= dt; if (wants > 0 && wait <= 0 && dash <= 0) { wants = 0; if (Flying) back = true; else Strike(); }
-            if (In.Might && Might >= 1 && dash <= 0 && !Flying) Unleash();
+            if (In.Might && Might >= 1 && dash <= 0 && !Flying && !busy) Unleash();
         }
         else vel = Vector3.zero;
         Animate(dt);
@@ -135,7 +135,8 @@ public partial class Player : MonoBehaviour
                 float dmg = Force(Held.Damage * (last ? 1.35f : .95f));
                 e.Hurt(dmg, Dir * Shade.Knock * Held.Knock, Power * Mathf.Sqrt(Held.Damage)); any = true; spark ??= e.transform.position;
             }
-        if (Arm == 4 && spark != null) { int n = 0; foreach (var e in Game.I.Enemies.ToArray()) if (e && n < 2 && !Touches(e.transform.position, e.Radius) && (e.transform.position - spark.Value).magnitude < 5.5f) { n++; Storm.Bolt(spark.Value + Vector3.up, e.transform.position + Vector3.up * .8f, .5f); e.Hurt(Force(.7f), Vector3.zero, .6f); } }
+        if (Arm == 4 && last) StartCoroutine(Shockwave(Aimed(12)));
+        if (Arm == 4 && spark != null) { int n = 0; foreach (var e in Game.I.Enemies.ToArray()) if (e && n < 4 && !Touches(e.transform.position, e.Radius) && (e.transform.position - spark.Value).magnitude < 7.5f) { n++; Storm.Bolt(spark.Value + Vector3.up, e.transform.position + Vector3.up * .8f, .5f); e.Hurt(Force(1), Vector3.zero, .6f); } }
         foreach (var o in Game.I.Orbs.ToArray()) if (o && Touches(o.transform.position, .35f)) o.Pop();
         foreach (var l in Lost.Here.ToArray()) if (l && Game.I.State == GameState.Playing && Touches(l.transform.position, .5f)) l.Lift();
         for (int i = 0; i < 8; i++) Fx.Bit(transform.position + Dir * Random.Range(0, Reach) + Vector3.up * .1f, Palette.ShadeLight, 1.6f);
@@ -165,7 +166,7 @@ public partial class Player : MonoBehaviour
     System.Collections.IEnumerator Tempest(float k)
     {
         Storm.Dark(1.6f); Sfx.Play("charge"); for (float t = 0; t < .35f; t += Time.deltaTime) yield return null; var top = transform.position + Vector3.up * 2.4f; Storm.Bolt(top + Vector3.up * 16, top, 1.4f); Sfx.Play("thunder"); Storm.Ring(transform.position, 4, Held.Trail);
-        var all = Game.I.Enemies.FindAll(e => e && (e.transform.position - transform.position).magnitude < 12); for (int i = 0; i < Mathf.Min(10, Mathf.Max(all.Count, all.Count == 1 ? 3 : 0)); i++)
+        var all = Game.I.Enemies.FindAll(e => e && (e.transform.position - transform.position).magnitude < 16); for (int i = 0; i < Mathf.Min(16, Mathf.Max(all.Count, all.Count == 1 ? 3 : 0)); i++)
         {
             var e = all[i % all.Count]; if (!e || Game.I.State != GameState.Playing) continue; var at = e.transform.position; Storm.Bolt(at + new Vector3(Random.Range(-3f, 3), 17, Random.Range(-3f, 3)), at, 1.2f); Sfx.Play("thunder", .7f); Fx.Shake = Mathf.Max(Fx.Shake, .45f); Fx.Burst(at + Vector3.up * .3f, 16, 6, Held.Trail, Palette.GoldLight); e.Hurt(Force((e.Brain ? 1 : 2.4f) * k), Vector3.zero, 1.6f); for (float t = 0; t < .11f; t += Time.deltaTime) yield return null;
         }

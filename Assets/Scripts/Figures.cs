@@ -15,7 +15,7 @@ public partial class Body
     void Vox(Transform at, float block, System.Action<Voxel> sculpt)
     {
         string key = kind + part++; if (!sculpted.TryGetValue(key, out var made) || made.Count > 0 && !made[0].mesh) { var x = new Voxel(block, part * 31); sculpt(x); sculpted[key] = made = x.Build(); }
-        foreach (var (mat, mesh) in made) Shape.Put("part", mesh, mat switch { Metal => M("white", White, 1, .45f, 30, .55f), Glows => M("white", White, 1, 0, 8, 0, 2.4f), _ => M("white", White, 1, .025f, 12) }, at, !shade && kind != "gnomon" && kind != "orb");
+        foreach (var (mat, mesh) in made) Shape.Put("part", mesh, mat switch { Metal => M("white", White, 1, .1f, 24, .62f), Glows => M("white", White, 1, 0, 8, 0, 2.4f), _ => M("white", White, 1, .025f, 12) }, at, !shade && kind != "gnomon" && kind != "orb");
     }
 
     void Sculpt()
@@ -104,18 +104,23 @@ public partial class Body
 
     void Gnomon()
     {
-        Color coat = C(0x2C6A70), dark = C(0x1A4350), leather = C(0x7A4B2C), brass = C(0xD9A441);
+        Color coat = C(0x2C6A70), dark = C(0x1A4350), leather = C(0x7A4B2C), brass = C(0xE6A02E);
         Person(new Look { Coat = coat, CoatDark = dark, Trim = leather, Shirt = C(0xC9B58C), Trousers = C(0x39322F), Boot = C(0x4A2F20), Skin = Palette.Face, Hair = Palette.Hair, Metal = brass, Pads = true, Gloves = true, Shoulder = .27f });
         var chest = j["chest"]; var head = J("head", chest, V(0, .5f, .015f));
         Vox(chest, .03f, v => v.Limb(V(0, .36f, 0), V(0, .5f, .0f), W(.2f, .17f), W(.13f, .13f), C(0xB5532E), 3, .05f).Box(V(-.09f, .32f, .17f), V(.1f, .16f, .05f), C(0xB5532E)).Tone(p => .8f + .35f * Mathf.Abs(Mathf.Sin(p.y * 40))));   // scarf
         // Straps across the chest and back, a pouch, and the broken hand of the great dial carried on the back.
         Vox(chest, .03f, v => v.Fill(V(-.27f, -.05f, -.2f), V(.27f, .45f, .22f), leather, p => { float d = Mathf.Abs(p.x + (p.y - .18f) * .85f); float depth = .13f + Mathf.Clamp01(p.y / .3f) * .04f; return d < .042f && (p.z > depth && p.z < depth + .034f || p.z < -depth && p.z > -depth - .034f); }).Box(V(0, .18f, .19f), V(.09f, .09f, .03f), brass, Metal).Box(V(.2f, -.07f, -.02f), V(.09f, .15f, .15f), leather * 1.15f).Box(V(.24f, -.05f, -.02f), V(.03f, .04f, .06f), brass, Metal));
-        Vox(chest, .03f, v => v.Fill(V(-.6f, -.62f, -.36f), V(.6f, .8f, -.2f), brass, p =>
+        Vox(J("back", chest, V(0, 0, 0)), .03f, v => v.Fill(V(-.6f, -.62f, -.36f), V(.6f, .8f, -.2f), brass, p =>
         {
             // Turned a quarter so it lies from the right shoulder to the left hip: ring, shaft, spade head.
             float a = p.x * .8f - (p.y - .12f) * .6f, b = p.x * .6f + (p.y - .12f) * .8f; if (p.z < -.33f || p.z > -.24f) return false; float r = new Vector2(a, b + .38f).magnitude;
             return Mathf.Abs(a) < .042f && b > -.27f && b < .32f || r < .15f && r > .07f || b >= .3f && b < .74f && Mathf.Abs(a) < (b < .42f ? .042f + (b - .3f) * 1.1f : (.74f - b) * .54f) && !(Mathf.Abs(a) < .035f && b > .42f && b < .52f);
         }, Metal).Tone(p => .7f + .4f * Mathf.Abs(Mathf.Sin(p.y * 13 + p.x * 9))).Box(V(.0f, .12f, -.24f), V(.12f, .12f, .15f), leather));
+        // The same clock hand, drawn: it is in the fist only while he fights.
+        var blade = J("blade", j["foreR"], V(0, -.31f, .02f)); Vox(blade, .028f, v => v.Box(V(0, 0, -.02f), V(.055f, .055f, .3f), leather).Fill(V(-.03f, -.24f, .1f), V(.03f, .24f, 1.2f), brass, p =>
+        {
+            float y = Mathf.Abs(p.y), z = p.z, w = z < .72f ? .042f : z < .84f ? .042f + (z - .72f) * 1.1f : (1.18f - z) * .52f; float r = new Vector2(p.y, z - .24f).magnitude; return r < .125f && r > .055f || z > .3f && y < w && !(y < .035f && z > .84f && z < .94f);
+        }, Metal).Paint(Palette.ShadeLight, p => p.z > .72f && Mathf.Abs(p.y) > (p.z < .84f ? .02f + (p.z - .72f) * 1.1f : (1.18f - p.z) * .52f - .024f), Glows)); blade.gameObject.SetActive(false);
         Vox(head, .022f, v => HairCap(Face(v, Palette.Face, Palette.Hair), Palette.Hair, .02f, .08f));
         var hat = J("hat", head, V(0, .22f, -.01f)); hat.localRotation = Quaternion.Euler(-6, 0, 3);
         Vox(hat, .026f, v => { v.Limb(V(0, -.02f, 0), V(0, .025f, 0), W(.31f, .33f), W(.27f, .29f), dark, 2.3f).Cut(p => p.y < 0 && new Vector2(p.x, p.z).magnitude < .2f).Limb(V(0, .0f, 0), V(0, .13f, -.01f), W(.15f, .165f), W(.125f, .135f), coat * .8f, 2.8f).Limb(V(0, .12f, -.01f), V(.02f, .25f, -.07f), W(.115f, .12f), W(.07f, .07f), coat * .8f, 2.6f).Limb(V(.02f, .23f, -.06f), V(.05f, .29f, -.2f), W(.065f, .065f), W(.03f, .03f), coat * .75f, 2.6f).Wrap(brass, p => p.y > .03f && p.y < .078f, Metal).Box(V(.1f, .06f, .15f), V(.06f, .09f, .04f), Palette.Gold, Glows); });
@@ -185,7 +190,7 @@ public partial class Body
 
     void King()
     {
-        const float B = .026f; Color plate = C(0xC79A3E), deep = C(0x7A5A24), cloth = C(0xE4D8BC), dark = C(0x2B2230), ember = C(0xFFB347);
+        const float B = .026f; Color plate = C(0xE8971C), deep = C(0x8E4A12), cloth = C(0xE4D8BC), dark = C(0x2B2230), ember = C(0xFFB347);
         var hips = J("hips", root, V(0, .93f, 0)); var chest = J("chest", hips, V(0, .1f, 0));
         Vox(hips, B, v => v.Limb(V(0, -.16f, 0), V(0, .12f, 0), W(.19f, .15f), W(.19f, .15f), dark, 4).Wrap(plate, p => p.y > .02f, Metal));
         // Breastplate with a burning sun set in it, ribs of dark mail under the arms, a ridge down the back.

@@ -113,10 +113,18 @@ public partial class Body : MonoBehaviour
         if (kind == "gnomon" && HasLamp) { Rot("armL", -16 + aL * .35f - bow * .5f, 0, -open - 4); Rot("foreL", -52 + aL * .2f); } else Rot("armL", aL + (dash ? 62 : 0) - talk * (34 + Mathf.Sin(T * 2.7f) * 14) - Windup * 118, talk * 20, -open - (dash ? 14 : 0) - Windup * 16 - talk * 8);
         if (!(kind == "gnomon" && HasLamp)) Rot("foreL", bent + aL * .35f - talk * (38 + Mathf.Sin(T * 3.4f + 1) * 20));
         if (crook) { Rot("armR", -32 + aR * .3f, 0, open); Rot("foreR", -58); } else { Rot("armR", aR * (hit ? .2f : 1) + arm + (dash ? 62 : 0) - Windup * 142, hit ? -twist * .5f : 0, open + (dash ? 14 : 0) + Windup * 16 + (hit ? Key(at, (0, 20), (.12f, 34), (.32f, -28), (.55f, -20), (1, 0)) : 0)); Rot("foreR", hit ? Key(at, (0, -60), (.12f, -78), (.3f, -8), (.55f, -14), (1, bent)) : bent + aR * .35f - Windup * 26); }
+        Draw(dt, hit, at);
         // Everything loose swings after the body.
         Rot("cloak", Sp("ck").To(5 + v * 6.5f + Mathf.Sin(T * 5.5f) * v * .9f + (dash ? 34 : 0) - up * .6f, 70, 8, dt), Sp("cy").To(-twist * .5f - turn * .03f, 60, 7, dt), Sp("cz").To(gait * s * 5, 60, 7, dt)); Rot("skirt", Sp("sk").To(v * 2.2f - up * .3f, 90, 9, dt), Sp("sy").To(gait * -c * 8 - turn * .02f, 80, 8, dt), 0);
         if (j.TryGetValue("lamp", out var lamp)) lamp.rotation = Quaternion.Euler(Sp("lx").To(Mathf.Clamp(-lean.z * .9f, -34, 34) + gait * s * 6, 55, 3.2f, dt), yaw, Sp("lz").To(Mathf.Clamp(lean.x * .9f, -34, 34) + gait * c * 5, 55, 3.2f, dt)); if (j.TryGetValue("beard", out _)) Rot("beard", Sp("bd").To(-up * .5f + breathe * 2, 60, 6, dt), 0, Sp("bz").To(-look * .3f, 50, 6, dt)); if (kind == "king") Rot("halo", 0, 0, T * 14);
         Overlay(over, breathe);
+    }
+    float drawn;
+    /// Takes the clock hand off his back to strike, and puts it away again a moment later.
+    void Draw(float dt, bool hit, float at)
+    {
+        if (!j.TryGetValue("blade", out var b)) return; drawn = hit ? 1.4f : drawn - dt; bool on = drawn > 0 && dead < 0 && move == null; b.gameObject.SetActive(on); j["back"].gameObject.SetActive(!on);
+        Rot("blade", hit ? Key(at, (0, 20), (.1f, -8), (.32f, 66), (.6f, 54), (1, 34)) : 34);
     }
     bool HasLamp => j.TryGetValue("lamp", out var l) && l.gameObject.activeSelf;
 
@@ -162,7 +170,7 @@ public partial class Body : MonoBehaviour
     /// The player's own shadow takes exactly the pose of the body that casts it.
     void Copy(Body o)
     {
-        root.localPosition = o.root.localPosition; root.localRotation = o.root.localRotation; root.localScale = o.root.localScale; foreach (var (n, t) in j) if (o.j.TryGetValue(n, out var q)) { t.localPosition = q.localPosition; t.localRotation = q.localRotation; if (n == "lamp") t.gameObject.SetActive(q.gameObject.activeSelf); }
+        root.localPosition = o.root.localPosition; root.localRotation = o.root.localRotation; root.localScale = o.root.localScale; foreach (var (n, t) in j) if (o.j.TryGetValue(n, out var q)) { t.localPosition = q.localPosition; t.localRotation = q.localRotation; if (n is "lamp" or "blade" or "back") t.gameObject.SetActive(q.gameObject.activeSelf); }
     }
     void OnDestroy() { foreach (var m in mats) if (m) Destroy(m); }
 }

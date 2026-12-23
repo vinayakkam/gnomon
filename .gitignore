@@ -1,0 +1,18 @@
+# Unity makes these again by itself
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+
+# Builds
+/Build/
+/TestBuild/
+
+# Made by the code editor
+/.vs/
+*.csproj
+*.sln
+*.slnx
+*.user

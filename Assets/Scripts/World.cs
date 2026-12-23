@@ -4,13 +4,19 @@ using UnityEngine;
 public class Lamp { public Vector3 Pos; public Color Col; public float Range, Flicker; }
 
 /// Builds the valley: rolling ground, trees, grass, houses and ruins. Answers "can I stand here" and feeds the lamps to the shaders.
-public class World : MonoBehaviour
+public partial class World : MonoBehaviour
 {
-    public const int W = 60, H = 78;
+    public const int W = 92, H = 78;
     public static World I;
     public static readonly Vector2 Village = new(30, 12), Cross = new(30, 29), Grove = new(11, 32), Pond = new(49, 32), Ruins = new(30, 49), Dial = new(30, 67);
     public static readonly Vector2 VesperPos = new(30, 14.5f), ChildPos = new(25.5f, 9.5f), SmithPos = new(23, 11.8f);
-    static readonly (Vector2 c, float r)[] rooms = { (Village, 9.8f), (Cross, 6.5f), (Grove, 7.5f), (Pond, 7.8f), (Ruins, 7), (Dial, 9.2f) };
+    public static readonly Vector2 Field = new(9, 11), Mill = new(53, 11), Garden = new(9, 54), Quarry = new(51, 53), Palace = new(77, 32), Marsh = new(77, 10), Tower = new(77, 55);
+    public static readonly (string name, Vector2 c, float r)[] Places =
+    {
+        ("THE VILLAGE", Village, 7), ("THE CROSSROADS", Cross, 4.5f), ("THE OLD GROVE", Grove, 6), ("THE STILL POND", Pond, 6), ("THE RUINS", Ruins, 6), ("THE GREAT DIAL", Dial, 9), ("OSRIC'S FIELD", Field, 6.5f), ("THE SILENT MILL", Mill, 6.5f), ("THE QUEEN'S GARDEN", Garden, 6.5f), ("THE GEAR QUARRY", Quarry, 6), ("THE SUMMER PALACE", Palace, 8), ("CANDLE MARSH", Marsh, 7), ("THE STAR TOWER", Tower, 7),
+    };
+    static readonly (Vector2 c, Vector2 r)[] pools = { (Pond + new Vector2(1, 2.6f), new(4.6f, 3)), (Marsh + new Vector2(-3.6f, 3.2f), new(2.7f, 2)), (Marsh + new Vector2(3.8f, -2.6f), new(2.9f, 2.2f)), (Marsh + new Vector2(3.6f, 4), new(1.7f, 1.3f)) };
+    static readonly (Vector2 c, float r)[] rooms = { (Village, 9.8f), (Cross, 6.5f), (Grove, 7.5f), (Pond, 7.8f), (Ruins, 7), (Dial, 9.2f), (Field, 7.5f), (Mill, 7.5f), (Garden, 7.5f), (Quarry, 7.2f), (Palace, 9), (Marsh, 8), (Tower, 8) };
 
     readonly bool[,] solid = new bool[W, H]; public readonly List<Lamp> Lamps = new();
     GameObject gate; readonly System.Random rnd = new(11); readonly Dictionary<string, Shape> parts = new();
@@ -22,13 +28,13 @@ public class World : MonoBehaviour
 
     // ---------- the lie of the land ----------
     static float Seg(Vector2 p, Vector2 a, Vector2 b) { var d = b - a; return (p - a - d * Mathf.Clamp01(Vector2.Dot(p - a, d) / d.sqrMagnitude)).magnitude; }
-    static float PathDist(Vector2 p) => Mathf.Min(Mathf.Min(Seg(p, Village, Cross), Seg(p, Cross, Ruins)), Mathf.Min(Mathf.Min(Seg(p, Cross, Grove), Seg(p, Cross, Pond)), Seg(p, Ruins, Dial)));
+    static float PathDist(Vector2 p) => Mathf.Min(Mathf.Min(Seg(p, Village, Cross), Seg(p, Cross, Ruins)), Mathf.Min(Mathf.Min(Seg(p, Cross, Grove), Seg(p, Cross, Pond)), Mathf.Min(Seg(p, Ruins, Dial), Roads(p))));
     /// How far outside the walkable valley a point is; negative inside.
     static float Edge(float x, float z)
     {
         var p = new Vector2(x, z); float d = PathDist(p) - 2.3f, wob = (N(x, z, .19f) - .5f) * 3.4f; foreach (var (c, r) in rooms) d = Mathf.Min(d, (p - c).magnitude - r + (c == Dial ? 0 : wob)); return d;
     }
-    static float Pool(float x, float z) => new Vector2((x - Pond.x - 1) / 4.6f, (z - Pond.y - 2.6f) / 3).magnitude + (N(x, z, .5f, 9) - .5f) * .25f;
+    static float Pool(float x, float z) { float d = 9; foreach (var (c, r) in pools) d = Mathf.Min(d, new Vector2((x - c.x) / r.x, (z - c.y) / r.y).magnitude); return d + (N(x, z, .5f, 9) - .5f) * .25f; }
     public float Height(float x, float z)
     {
         float e = Edge(x, z), h = 0;
@@ -40,14 +46,14 @@ public class World : MonoBehaviour
     {
         I = this;
         for (int x = 0; x < W; x++) for (int z = 0; z < H; z++) solid[x, z] = Edge(x + .5f, z + .5f) > .35f || Pool(x + .5f, z + .5f) < 1.02f || x < 1 || z < 1 || x > W - 2 || z > H - 2;
-        Buildings(); Ground(); Water(); Forest(); Grass();
+        Buildings(); FarPlaces(); Ground(); Water(); Forest(); Grass();
         foreach (var (m, s) in parts) s.Put(m, Art.Scene(m), transform);
     }
 
     void Ground()
     {
         var sh = Resources.Load<Shader>("Ground"); var m = new Material(sh); foreach (var (p, t) in new[] { ("_Grass", "grass"), ("_Dirt", "dirt"), ("_Rock", "rock"), ("_Cobble", "cobble") }) { var x = Art.Tex(t); m.SetTexture(p, x.tex); m.SetTexture(p + "N", x.bump); }
-        Sheet("Valley", -14, -14, 88, 106, .5f, m, 0); Sheet("Hills", -170, -170, 400, 420, 5, m, -.6f);
+        Sheet("Valley", -14, -14, 120, 106, .5f, m, 0); Sheet("Hills", -170, -170, 440, 420, 5, m, -.6f);
     }
     void Sheet(string name, float x0, float z0, float w, float d, float step, Material m, float drop)
     {
@@ -56,13 +62,13 @@ public class World : MonoBehaviour
         {
             float x = x0 + i * step, z = z0 + j * step, k = step * .8f; var p = new Vector2(x, z); v.Add(new(x, Height(x, z) + drop, z)); n.Add(new Vector3(Height(x - k, z) - Height(x + k, z), 2 * k, Height(x, z - k) - Height(x, z + k)).normalized);
             float path = 1 - Step(.7f, 2, PathDist(p) + (N(x, z, .6f) - .5f) * .9f); path = Mathf.Max(path, 1 - Step(2.6f, 5, (p - Village).magnitude + (N(x, z, .4f) - .5f) * 2)); path = Mathf.Max(path, 1 - Step(.9f, 1.35f, Pool(x, z)));
-            float cob = Mathf.Max(1 - Step(3.6f, 6.5f, (p - Ruins).magnitude + (N(x, z, .5f) - .5f) * 5), 1 - Step(2, 4.4f, (p - Village).magnitude + (N(x, z, .5f, 4) - .5f) * 2)); cob = Mathf.Max(cob, 1 - Step(8.6f, 9.8f, (p - Dial).magnitude)); float e = Edge(x, z);
+            float cob = Mathf.Max(1 - Step(3.6f, 6.5f, (p - Ruins).magnitude + (N(x, z, .5f) - .5f) * 5), 1 - Step(2, 4.4f, (p - Village).magnitude + (N(x, z, .5f, 4) - .5f) * 2)); cob = Mathf.Max(cob, 1 - Step(8.6f, 9.8f, (p - Dial).magnitude)); foreach (var (q, r) in new[] { (Palace, 7f), (Tower, 5.5f), (Garden, 2.4f) }) cob = Mathf.Max(cob, 1 - Step(r - 2, r + 1.4f, (p - q).magnitude + (N(x, z, .5f) - .5f) * 4)); path = Mathf.Max(path, 1 - Step(3, 7, (p - Quarry).magnitude + (N(x, z, .5f) - .5f) * 3)); float e = Edge(x, z);
             c.Add(new(path, cob, Mathf.Lerp(1, .72f, Step(-.8f, .2f, e) * (1 - Step(.2f, 1.6f, e))), 1));
         }
-        for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { float x = x0 + i * step, z = z0 + j * step; if (step > 1 && x >= -14 && z >= -14 && x + step <= 74 && z + step <= 92) continue; int a = j * (nx + 1) + i, b = a + nx + 1; t.Add(a); t.Add(b); t.Add(a + 1); t.Add(a + 1); t.Add(b); t.Add(b + 1); }
+        for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { float x = x0 + i * step, z = z0 + j * step; if (step > 1 && x >= -14 && z >= -14 && x + step <= 106 && z + step <= 92) continue; int a = j * (nx + 1) + i, b = a + nx + 1; t.Add(a); t.Add(b); t.Add(a + 1); t.Add(a + 1); t.Add(b); t.Add(b + 1); }
         var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetColors(c); mesh.SetTriangles(t, 0); mesh.RecalculateBounds(); Shape.Put(name, mesh, m, transform, step < 1);
     }
-    void Water() { var m = new Material(Resources.Load<Shader>("Water")); m.SetTexture("_Bump", Art.Tex("dirt").bump); float x = Pond.x + 1, z = Pond.y + 2.6f; new Shape().Face(V(x - 6, -.28f, z - 4.5f), V(x + 6, -.28f, z - 4.5f), V(x + 6, -.28f, z + 4.5f), V(x - 6, -.28f, z + 4.5f)).Put("Water", m, transform, false); }
+    void Water() { var m = new Material(Resources.Load<Shader>("Water")); m.SetTexture("_Bump", Art.Tex("dirt").bump); foreach (var (c, r) in pools) new Shape().Face(V(c.x - r.x - 1.4f, -.28f, c.y - r.y - 1.4f), V(c.x + r.x + 1.4f, -.28f, c.y - r.y - 1.4f), V(c.x + r.x + 1.4f, -.28f, c.y + r.y + 1.4f), V(c.x - r.x - 1.4f, -.28f, c.y + r.y + 1.4f)).Put("Water", m, transform, false); }
 
     // ---------- things people built ----------
     void Block(float x0, float z0, float x1, float z1) { for (int x = Mathf.FloorToInt(x0); x < Mathf.CeilToInt(x1); x++) for (int z = Mathf.FloorToInt(z0); z < Mathf.CeilToInt(z1); z++) if (x >= 0 && z >= 0 && x < W && z < H) solid[x, z] = true; }
@@ -72,7 +78,7 @@ public class World : MonoBehaviour
         House(20, 14, 5, 4); House(35, 15, 5, 4); House(35, 6, 4, 4);
         // The village sundial.
         S("column").Tube(16, (V(30, -.1f, 11), 1.05f, 1.05f), (V(30, .16f, 11), 1.05f, 1.05f)).Tube(14, (V(30, .16f, 11), .42f, .42f), (V(30, .3f, 11), .3f, .3f), (V(30, .8f, 11), .27f, .27f), (V(30, .92f, 11), .5f, .5f), (V(30, 1, 11), .52f, .52f)); S("brass").Tube(16, (V(30, 1, 11), .46f, .46f), (V(30, 1.025f, 11), .46f, .46f)).Hex(V(29.98f, 1, 10.7f), V(30.02f, 1, 10.7f), V(30.02f, 1, 11.35f), V(29.98f, 1, 11.35f), V(29.99f, 1.02f, 10.7f), V(30.01f, 1.02f, 10.7f), V(30.01f, 1.45f, 11.35f), V(29.99f, 1.45f, 11.35f)); Block(29, 10, 31, 12);
-        foreach (var p in new[] { new Vector2(27, 14), new(33, 9), new(28, 20.5f), new(33, 26), new(20, 31.5f), new(40.5f, 33), new(28, 38.5f), new(27, 55), new(33, 55) }) LampPost(p.x, p.y);
+        foreach (var p in new[] { new Vector2(27, 14), new(33, 9), new(28, 20.5f), new(33, 26), new(20, 31.5f), new(40.5f, 33), new(28, 38.5f), new(27, 55), new(33, 55), new(16, 8), new(45, 13), new(62, 28), new(65, 9), new(41, 53), new(19, 53), new(64, 56), new(78, 21), new(78, 44) }) LampPost(p.x, p.y);
         for (int i = 0; i < 12; i++)
         {
             float a = (i + .5f) / 12 * Mathf.PI * 2, x = Mathf.Floor(Ruins.x + Mathf.Cos(a) * 5.2f) + .5f, z = Mathf.Floor(Ruins.y + Mathf.Sin(a) * 4.8f) + .5f; if (Mathf.Abs(x - 30) < 2.2f) continue; Pillar(x, z, i % 3 == 0 ? R(.7f, 1.4f) : R(2.2f, 4.2f), .36f, i % 3 != 1); Block(x - .5f, z - .5f, x + .5f, z + .5f);
@@ -172,22 +178,22 @@ public class World : MonoBehaviour
         var kinds = new List<(Mesh leaf, Mesh wood, string mat)>(); for (int i = 0; i < 4; i++) { var l = Oak(i + 3, out var w); kinds.Add((l, w, "leaf")); } for (int i = 0; i < 3; i++) { var l = Pine(i + 20, out var w); kinds.Add((l, w, "needle")); }
         void Tree(float x, float z, float s, bool pine) { var k = kinds[pine ? 4 + rnd.Next(3) : rnd.Next(4)]; var g = new GameObject("Tree").transform; g.SetParent(transform, false); g.position = V(x, Height(x, z), z); g.localRotation = Quaternion.Euler(R(-3, 3), R(0, 360), R(-3, 3)); g.localScale = V(s, s * R(.9f, 1.15f), s); Shape.Put("Leaves", k.leaf, Art.Scene(k.mat), g); Shape.Put("Trunk", k.wood, Art.Scene("bark"), g); }
         var spots = new List<Vector2>();
-        for (int i = 0; i < 5200 && spots.Count < 430; i++)
+        for (int i = 0; i < 8000 && spots.Count < 620; i++)
         {
-            float x = R(-28, 88), z = R(-24, 104), e = Edge(x, z); if (e < 1.5f || e > 26 || new Vector2(x - 30, z - 81).magnitude < 7.5f) continue; if (N(x, z, .1f, 6) < (e < 5 ? .5f : .34f)) continue; var p = new Vector2(x, z); if (spots.Exists(q => (q - p).sqrMagnitude < 4.6f)) continue; spots.Add(p); Tree(x, z, R(.85f, 1.35f), N(x, z, .07f, 12) + e * .012f > .52f);
+            float x = R(-28, 120), z = R(-24, 104), e = Edge(x, z); if (e < 1.5f || e > 26 || new Vector2(x - 30, z - 81).magnitude < 7.5f) continue; if (N(x, z, .1f, 6) < (e < 5 ? .5f : .34f)) continue; var p = new Vector2(x, z); if (spots.Exists(q => (q - p).sqrMagnitude < 4.6f)) continue; spots.Add(p); Tree(x, z, R(.85f, 1.35f), N(x, z, .07f, 12) + e * .012f > .52f);
         }
-        for (int x = 2; x < W - 2; x++) for (int z = 2; z < H - 2; z++) { var p = new Vector2(x + .5f, z + .5f); float g = (p - Grove).magnitude; if (solid[x, z] || PathDist(p) < 2.6f || g < 3.6f || (p - Dial).magnitude < 10) continue; if (rnd.NextDouble() < (g < 9 ? .1 : .014)) { Tree(p.x, p.y, R(.7f, 1), false); solid[x, z] = true; } }
-        for (int i = 0; i < 150; i++) { float x = R(-6, 66), z = R(-4, 82), e = Edge(x, z); if (e < -.4f || e > 9) continue; float s = R(.25f, 1.1f); S("rock").Blob(V(x, Height(x, z) + s * .1f, z), V(s * R(.8f, 1.3f), s * R(.6f, .95f), s * R(.8f, 1.2f)), 10, .38f, i); }
+        for (int x = 2; x < W - 2; x++) for (int z = 2; z < H - 2; z++) { var p = new Vector2(x + .5f, z + .5f); float g = (p - Grove).magnitude; if (solid[x, z] || PathDist(p) < 2.6f || g < 3.6f || (p - Dial).magnitude < 10 || Open(p)) continue; if (rnd.NextDouble() < (g < 9 ? .1 : .014)) { Tree(p.x, p.y, R(.7f, 1), false); solid[x, z] = true; } }
+        for (int i = 0; i < 240; i++) { float x = R(-6, 98), z = R(-4, 82), e = Edge(x, z); if (e < -.4f || e > 9) continue; float s = R(.25f, 1.1f); S("rock").Blob(V(x, Height(x, z) + s * .1f, z), V(s * R(.8f, 1.3f), s * R(.6f, .95f), s * R(.8f, 1.2f)), 10, .38f, i); }
     }
     void Grass()
     {
         const int size = 12;
-        for (int cx = -1; cx < 6; cx++) for (int cz = -1; cz < 8; cz++)
+        for (int cx = -1; cx < 9; cx++) for (int cz = -1; cz < 8; cz++)
         {
             Shape g = new(), f = new();
             for (int i = 0; i < size * size * 9; i++)
             {
-                float x = cx * size + R(0, size), z = cz * size + R(0, size), e = Edge(x, z); if (e > 7) continue; var p = new Vector2(x, z); float path = PathDist(p) + (N(x, z, .6f) - .5f) * .9f, cl = N(x, z, .45f, 7); if (path < 1.75f || (p - Village).magnitude < 4.4f || Pool(x, z) < 1.1f || (p - Dial).magnitude < 9.4f || (p - Ruins).magnitude < 4.6f + cl * 2.5f || R(.12f, .7f) > cl + .12f) continue;
+                float x = cx * size + R(0, size), z = cz * size + R(0, size), e = Edge(x, z); if (e > 7) continue; var p = new Vector2(x, z); float path = PathDist(p) + (N(x, z, .6f) - .5f) * .9f, cl = N(x, z, .45f, 7); if (path < 1.75f || (p - Village).magnitude < 4.4f || Pool(x, z) < 1.1f || (p - Dial).magnitude < 9.4f || (p - Ruins).magnitude < 4.6f + cl * 2.5f || Paved(p, cl) || R(.12f, .7f) > cl + .12f) continue;
                 if (e < 0 && House(x, z)) continue; float h = Height(x, z); if (Mathf.Abs(Height(x + .4f, z) - h) + Mathf.Abs(Height(x, z + .4f) - h) > .42f) continue;
                 bool fl = rnd.NextDouble() < .035; float s = fl ? R(.18f, .26f) : R(.22f, .42f), tall = fl ? R(.4f, .6f) : R(.24f, .3f) + cl * .42f, a = R(0, 3.14f), k = R(.75f, 1.15f); Color b = new(.42f * k, .46f * k, .4f * k, 0), t = new(k * R(.95f, 1.2f), k, k * .85f, 1);
                 for (int q = 0; q < 2; q++) { var hv = V(Mathf.Cos(a + q * 1.57f), 0, Mathf.Sin(a + q * 1.57f)) * s; (fl ? f : g).Card(V(x, h - .04f, z), hv, V(R(-.08f, .08f), tall, R(-.08f, .08f)), Vector3.up, Vector3.up, b, t); }

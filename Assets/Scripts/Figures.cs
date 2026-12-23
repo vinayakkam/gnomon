@@ -26,6 +26,7 @@ public partial class Body
             case "vesper": Vesper(); break;
             case "pip": Pip(); break;
             case "smith": Smith(); break;
+            case "father": Father(); break;
             case "farmer": case "weaver": case "miller": Villager(); break;
             case "king": King(); break;
             case "wisp": Wraith(); break; case "hound": Beast(false); break; case "stag": Beast(true); break; case "moth": Moth(); break;
@@ -173,6 +174,14 @@ public partial class Body
         var head = J("head", j["chest"], V(0, .5f, .015f)); Vox(head, .022f, v => { HairCap(Face(v, skin, hair, 1, false), hair, kind == "weaver" ? -.08f : .06f, .1f); if (kind == "farmer") v.Limb(V(0, .23f, 0), V(0, .26f, 0), W(.27f, .27f), W(.25f, .25f), C(0xC9A65A), 2.2f).Limb(V(0, .25f, 0), V(0, .35f, 0), W(.14f, .15f), W(.11f, .12f), C(0xC9A65A), 3); }); Height = 1.8f;
     }
 
+    /// The King without his light: an ordinary tired man in a good coat.
+    void Father()
+    {
+        Color coat = C(0x9C2F28), hair = C(0x4F3A2C); Person(new Look { Coat = coat, CoatDark = C(0x661F22), Trim = C(0x5E4028), Shirt = C(0xE4D8BC), Trousers = C(0x3A3034), Boot = C(0x3A271D), Skin = C(0xDDA582), Hair = hair, Metal = Palette.Gold, Shoulder = .27f, Hem = -.5f, Flare = .3f, Pads = false });
+        var chest = j["chest"]; var head = J("head", chest, V(0, .5f, .015f)); Vox(head, .022f, v => HairCap(Face(v, C(0xDDA582), hair, 1.1f), hair, .0f, .06f).Fill(V(-.13f, -.05f, .0f), V(.13f, .1f, .2f), hair, p => p.y < .1f - (.13f - Mathf.Abs(p.x)) * .3f && Mathf.Abs(p.x) < .12f && p.z < .15f && p.z > .02f && !(p.y > .044f && p.y < .066f && Mathf.Abs(p.x) < .04f)).Wrap(Palette.Gold, p => p.y > .235f && p.y < .262f, Metal));
+        Vox(chest, .03f, v => v.Limb(V(0, .34f, -.01f), V(0, .5f, -.02f), W(.25f, .21f), W(.15f, .15f), C(0xD8CDB8), 2.8f, .06f).Tone(p => .75f + .35f * Mathf.Abs(Mathf.Sin(p.x * 31 + p.z * 27)))); Height = 1.8f;
+    }
+
     void King()
     {
         const float B = .026f; Color plate = C(0xC79A3E), deep = C(0x7A5A24), cloth = C(0xE4D8BC), dark = C(0x2B2230), ember = C(0xFFB347);
@@ -241,7 +250,7 @@ public partial class Body
 
     void Beast(bool stag)
     {
-        Color hide = stag ? C(0x7A5438) : C(0x59566B), back = stag ? C(0x4C3222) : C(0x312D42), bone = C(0xCFC7B4), pale = C(0x9FE3F0); float y = stag ? 1.05f : .72f, B = stag ? .035f : .03f;
+        Color hide = stag ? C(0x4F5570) : C(0x59566B), back = stag ? C(0x2C2F48) : C(0x312D42), bone = C(0xCFC7B4), pale = C(0x9FE3F0); float y = stag ? 1.05f : .72f, B = stag ? .035f : .03f;
         var b = J("chest", root, V(0, y, 0));
         Vox(b, B, v =>
         {

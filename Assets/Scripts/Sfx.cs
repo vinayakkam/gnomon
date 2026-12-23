@@ -4,7 +4,9 @@ using UnityEngine;
 /// Sound effects and music, synthesised when the game starts.
 public class Sfx : MonoBehaviour
 {
-    public static float Music = .6f, Effects = .8f;
+    /// Both start silent. Turn them up in the menu; the choice is remembered.
+    public static float Music, Effects;
+    public static void Keep() { PlayerPrefs.SetFloat("music", Music); PlayerPrefs.SetFloat("sound", Effects); PlayerPrefs.Save(); }
     static Sfx me;
     const int Rate = 22050;
     readonly Dictionary<string, AudioClip> clips = new();
@@ -16,7 +18,10 @@ public class Sfx : MonoBehaviour
 
     void Awake()
     {
-        me = this;
+        me = this; Music = PlayerPrefs.GetFloat("music", 0); Effects = PlayerPrefs.GetFloat("sound", 0);
+#if GNOMON_TEST
+        AudioListener.volume = 0;
+#endif
         for (int i = 0; i < 12; i++) pool.Add(gameObject.AddComponent<AudioSource>());
         clips["strike"] = Make(.16f, (t, p) => (Noise() * .5f + Sin(Mathf.Lerp(300, 90, p), t) * .7f) * (1 - p));
         clips["hit"] = Make(.14f, (t, p) => (Sq(Mathf.Lerp(220, 70, p), t) * .4f + Noise() * .4f) * (1 - p) * (1 - p));
@@ -41,6 +46,7 @@ public class Sfx : MonoBehaviour
         clips["roar"] = Make(1.6f, (t, p) => (Sq(58 + 22 * Mathf.Sin(p * 3.1f) + Mathf.Sin(t * 60) * 5, t) * .32f + Noise() * .28f + Sin(74, t) * .4f) * Mathf.Sin(Mathf.Sqrt(p) * Mathf.PI));
         clips["break"] = Make(1.1f, (t, p) => (Noise() * .5f * Mathf.Exp(-12 * t) + (Sin(1240, t) + Sin(1867, t) * .7f + Sin(2611, t) * .5f) * .25f * Mathf.Exp(-5 * t) + Sin(48, t) * .6f * (1 - p)) * (1 - p * .5f));
         clips["anvil"] = Make(.5f, (t, p) => (Sin(1870, t) + Sin(2790, t) * .6f + Sin(4100, t) * .3f) * .28f * Mathf.Exp(-9 * t) + Noise() * .3f * Mathf.Exp(-60 * t));
+        clips["thunder"] = Make(1.5f, (t, p) => (Noise() * .6f * Mathf.Exp(-16 * t) + Noise() * .22f * Mathf.Exp(-2.5f * t) * (.6f + .4f * Mathf.Sin(t * 37)) + Sin(Mathf.Lerp(70, 34, p), t) * .6f * Mathf.Exp(-3 * t)) * (1 - p));
         clips["found"] = Make(1.1f, (t, p) => Note(t, 0, 440) + Note(t, .13f, 554) + Note(t, .26f, 659) + Note(t, .39f, 880));
         songs["valley"] = Song(); songs["boss"] = Battle(false); songs["drums"] = Battle(true); songs["memory"] = Lullaby(); Phase = 1;
         music = gameObject.AddComponent<AudioSource>(); other = gameObject.AddComponent<AudioSource>(); drums = gameObject.AddComponent<AudioSource>(); music.loop = other.loop = drums.loop = true; drums.clip = songs["drums"]; Tune("valley");
@@ -53,8 +59,8 @@ public class Sfx : MonoBehaviour
     {
         bool quiet = Game.I && Game.I.State == GameState.Paused;
         mix = Mathf.MoveTowards(mix, 1, Time.unscaledDeltaTime * .9f); layer = Mathf.MoveTowards(layer, playing == "boss" && Phase >= 2 ? 1 : 0, Time.unscaledDeltaTime * 1.5f);
-        float loud = Music * (quiet ? .2f : .4f); music.volume = loud * mix; other.volume = loud * (1 - mix); drums.volume = loud * layer * mix; if (playing == "boss") music.pitch = drums.pitch = Phase == 3 ? 1.08f : 1;
-        bed.volume = Music * .5f;
+        float loud = Music * (quiet ? .1f : .24f); music.volume = loud * mix; other.volume = loud * (1 - mix); drums.volume = loud * layer * mix; if (playing == "boss") music.pitch = drums.pitch = Phase == 3 ? 1.08f : 1;
+        bed.volume = Music * .2f;
     }
 
     /// Fades from the tune that is playing to another one. An empty name fades to silence.
@@ -65,9 +71,9 @@ public class Sfx : MonoBehaviour
     }
     public static void Play(string name, float vol = 1, float vary = .08f)
     {
-        if (!me) return;
+        if (!me || Effects <= 0) return;
         var s = me.pool[me.next++ % me.pool.Count];
-        s.clip = me.clips[name]; s.volume = vol * Effects; s.pitch = 1 + Random.Range(-vary, vary); s.Play();
+        s.clip = me.clips[name]; s.volume = vol * Effects * .5f; s.pitch = 1 + Random.Range(-vary, vary); s.Play();
     }
 
     static readonly System.Random rnd = new(3);

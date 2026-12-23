@@ -46,7 +46,7 @@ public class Game : MonoBehaviour
         new GameObject("Sound").AddComponent<Sfx>(); new GameObject("Effects").AddComponent<Fx>();
         new GameObject("World").AddComponent<World>(); Sun = new GameObject("Sun").AddComponent<Sun>();
         P = new GameObject("Gnomon").AddComponent<Player>(); P.transform.position = new(31.6f, 0, 7);
-        vesper = Person("vesper", World.VesperPos); child = Person("child", World.ChildPos);
+        vesper = Person("vesper", World.VesperPos); child = Person("pip", World.ChildPos);
         new GameObject("HUD").AddComponent<Hud>(); Populate(); look = P.transform.position + Vector3.up;
     }
     static Body Person(string tex, Vector2 at) { var g = new GameObject(tex); g.transform.position = new(at.x, 0, at.y); return Body.Make(g, tex); }

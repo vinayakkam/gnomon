@@ -158,7 +158,7 @@ public class Hud : MonoBehaviour
     void BuildTitle()
     {
         Box(title, C, new(0, 34), new(UW, 74), Palette.Ink.A(.62f)); PixelText.Make(title, C, C, new(3, 42), Palette.Gold, 7).Set("GNOMON"); PixelText.Make(title, C, C, new(0, 8), Palette.Plaster).Set("your shadow is your weapon");
-        press = PixelText.Make(title, C, C, new(0, -66), Palette.GoldLight); press.Set("PRESS ANY KEY");
+        press = PixelText.Make(title, C, C, new(0, -112), Palette.GoldLight); press.Set("PRESS ANY KEY");
     }
 
     public void Fade() { StopCoroutine(nameof(FadeIn)); StartCoroutine(nameof(FadeIn)); }

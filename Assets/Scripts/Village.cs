@@ -11,6 +11,9 @@ public partial class Game
         new() { Name = "BRASS PLATE", Info = "Every blow hurts you less.", Price = new[] { 5, 9, 14 } },
         new() { Name = "CLOCK SPRING", Info = "You can dash again sooner.", Price = new[] { 4, 8 } },
         new() { Name = "BRIGHTER WICK", Info = "Your lantern lights more ground.", Price = new[] { 4, 8 } },
+        new() { Name = "HALF-SHEARS", Info = "A weapon. Very fast and light, always at your heels.", Price = new[] { 9 } },
+        new() { Name = "PENDULUM", Info = "A weapon. Slow, and terribly heavy.", Price = new[] { 16 } },
+        new() { Name = "SUN SPEAR", Info = "A weapon. Narrow, but your shadow reaches much further.", Price = new[] { 13 } },
     };
     public int Shards { get; private set; } public int Found { get; private set; }
     class Neighbour { public string Name; public Body Body; public Vector2 At; public System.Action Speak; }
@@ -22,10 +25,15 @@ public partial class Game
         people.Add(new() { Name = "VESPER", Body = vesper, At = World.VesperPos, Speak = TalkVesper }); people.Add(new() { Name = "PIP", Body = child, At = World.ChildPos, Speak = TalkPip }); people.Add(new() { Name = "BRAM", Body = smith, At = World.SmithPos + new Vector2(1.2f, 0), Speak = TalkSmith });
         foreach (var l in Lost.All) Lost.Lay(l);
     }
+#if GNOMON_TEST
+    /// For the test player: somebody with an errand to give or to finish.
+    public Vector3? Wanted { get { if (!Met) return null; foreach (var n in people) { if (Quests.Exists(x => x.Giver == n.Name && (x.State == 0 || x.State == 1 && x.Have >= x.Need))) return new Vector3(n.At.x, 0, n.At.y); } return null; } }
+#endif
+    public IEnumerable<Vector3> Friends { get { foreach (var n in people) yield return n.Body.transform.position; } }
     Neighbour Close() { Neighbour best = null; float d = 1.9f; var p = new Vector2(P.transform.position.x, P.transform.position.z); foreach (var n in people) { float m = (n.At - p).magnitude; if (m < d) { d = m; best = n; } } return best; }
     void Village()
     {
-        var n = Close(); Hud.I.Prompt = n == null ? "" : n.Name == "BRAM" ? "E  TALK AND TRADE" : "E  TALK"; if (In.Use && n != null) n.Speak();
+        var n = Close(); Hud.I.Prompt = n == null ? "" : n.Name == "BRAM" ? "E  TALK AND TRADE" : "E  TALK"; if (In.Use && n != null && !Errand(n.Name)) n.Speak();
         // The hammer rings while he works, and sparks fly.
         ring -= Time.deltaTime; if (ring <= 0) { ring += 1.5f; float far = (P.transform.position - smith.transform.position).magnitude; if (far < 12) { Sfx.Play("anvil", .5f * (1 - far / 12)); Fx.Burst(smith.transform.position + new Vector3(0, 1, -.75f), 5, 2, Palette.Gold, Palette.Ember); } }
     }
@@ -39,11 +47,12 @@ public partial class Game
             : HourCount >= 2 ? new[] { "I made that crown of his, you know. He asked for something that would keep the light in." } : new[] { "What'll it be?" };
         Talk("BRAM", () => { Set(GameState.Trading); Hud.I.Trade(); }, say);
     }
+    public void Own(int weapon) { if (weapon > 3) return; var w = Wares[weapon + 3]; w.Got = w.Price.Length; }
     public int Cost(Ware w) => w.SoldOut ? 0 : Mathf.Max(1, w.Price[w.Got] - (discount ? 2 : 0));
     public bool Buy(int i)
     {
         var w = Wares[i]; if (w.SoldOut || Shards < Cost(w)) { Sfx.Play("lamp", .5f); return false; }
-        Shards -= Cost(w); w.Got++; switch (i) { case 0: P.Edge++; break; case 1: P.Plate++; break; case 2: P.Spring++; break; case 3: P.Brighter++; break; } Sfx.Play("anvil"); return true;
+        Shards -= Cost(w); w.Got++; switch (i) { case 0: P.Edge++; break; case 1: P.Plate++; break; case 2: P.Spring++; break; case 3: P.Brighter++; break; default: P.Take(i - 3); break; } Sfx.Play("anvil"); return true;
     }
     public void TakeShard(int n) { Shards += n; Sfx.Play("pickup", .6f); }
 
@@ -53,7 +62,7 @@ public partial class Game
         Found++; Sfx.Play("found"); var home = new Vector3(l.Home.x, 0, l.Home.y); string who = l.Name;
         if (l.Kind == "pip") { child.CastsShadow = true; P.Heal(999); } else if (l.Kind == "smith") smith.CastsShadow = true;
         else { var b = Person(l.Kind, l.Home); people.Add(new() { Name = l.Name, Body = b, At = l.Home, Speak = () => Talk(who, l.Chat[Mathf.Min(HourCount / 2, l.Chat.Length - 1)]) }); Fx.Burst(home + Vector3.up, 10, 2, Palette.ShadeLight); }
-        switch (l.Kind) { case "farmer": P.MaxHp += 30; P.Heal(60); break; case "weaver": P.Swift++; break; case "miller": Shards += 8; break; case "smith": discount = true; break; case "pip": P.Darker++; P.Taller++; break; }
+        switch (l.Kind) { case "farmer": P.MaxHp += 30; P.Heal(60); break; case "weaver": P.Swift++; break; case "miller": Shards += 8; World.Wind = true; break; case "smith": discount = true; break; case "pip": P.Darker++; P.Taller++; break; }
         Talk("A LOST SHADOW", new[] { l.Text, l.Gift, Found == Lost.All.Length ? "That was the last of them. The village is loud tonight, and it isn't even night." : $"Lost shadows found: {Found} of {Lost.All.Length}." });
     }
 }

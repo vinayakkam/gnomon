@@ -78,7 +78,7 @@ public partial class Game : MonoBehaviour
                 if (In.Use || In.Attack) { line++; Sfx.Play("talk"); if (line >= lines.Length) { Set(GameState.Playing); Hud.I.Say(null, null); var a = after; after = null; a?.Invoke(); } else Hud.I.Say(speaker, lines[line]); }
                 break;
             case GameState.Paused: if (In.Pause) Set(GameState.Playing); break;
-            case GameState.Won or GameState.Lost: if (Hud.I.EndReady && (In.Use || In.Attack)) { if (CanRetry && Crowned) PickUp(); else if (CanRetry) StandUp(); else Restart(); } break;
+            case GameState.Won or GameState.Lost: if (Hud.I.EndReady && (In.Use || In.Attack)) { if (State == GameState.Won && Ended) After(); else if (CanRetry && Crowned) PickUp(); else if (CanRetry) StandUp(); else Restart(); } else if (State == GameState.Won && Ended && Hud.I.EndReady && In.Pause) Restart(); break;
         }
         // Villagers look at you when you come close.
         if (State != GameState.Scene) foreach (var n in people) { var v = n.Body; if (v == smith) { v.Facing = Vector3.back; continue; } var d = P.transform.position - v.transform.position; v.Facing = d.magnitude < 6 ? d : Vector3.back; }

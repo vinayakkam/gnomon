@@ -53,7 +53,8 @@ public partial class Game
         if (Time.time < roadAt) { Hud.Float(P.transform.position + Vector3.up * 2.2f, $"THE ROAD RESTS  {Mathf.CeilToInt(roadAt - Time.time)}", Palette.Plaster); return; }
         Enemy near = null; float best = 13; foreach (var e in Enemies) if (e) { float d = (e.transform.position - P.transform.position).magnitude; if (d < best) { best = d; near = e; } } if (near) { roadAt = Time.time + 30; StartCoroutine(Skyfall(near)); return; } if (Boss || Guard) return;
         var to = new List<(string name, string info, Vector2 at)> { ("THE VILLAGE", "Bram, bread, and a well.", World.Village + new Vector2(0, -3)), ("THE QUARRY", "Where the deep folk listen.", World.Quarry), ("THE QUEEN'S GARDEN", "It smells of rain.", World.Garden), ("THE MILL", "Mind the sails.", World.Mill) }; to.Add(World.Risen ? ("THE CASTLE", "Home.", World.Yard) : ("THE STAR TOWER", "The highest place there is.", World.Tower));
-        var rows = new (string, string)[to.Count + 1]; for (int i = 0; i < to.Count; i++) rows[i] = (to[i].name, to[i].info); rows[^1] = ("Stay here", ""); Ask("THE EVENING ROAD", "Where does it go?", rows, false, i => { Set(GameState.Playing); if (i < to.Count) { roadAt = Time.time + 12; Scene(Ride(to[i].at)); } });
+        if (World.Grand) to.Insert(0, ("YOUR VALLEY KINGDOM", "The castle, the plaza and the village.", World.Yard)); else if (Ended) to.Insert(0, ("THE GRAND PALACE", "The long hall, and the window.", default)); if (to.Count > 5) to.RemoveRange(World.Grand ? 5 : 5, to.Count - 5);
+        var rows = new (string, string)[to.Count + 1]; for (int i = 0; i < to.Count; i++) rows[i] = (to[i].name, to[i].info); rows[^1] = ("Stay here", ""); Ask("THE EVENING ROAD", "Where does it go?", rows, false, i => { Set(GameState.Playing); if (i < to.Count) { roadAt = Time.time + (Ended ? 3 : 12); if (Ended && (World.Grand || i == 0)) Scene(Between(!World.Grand, to[i].at)); else Scene(Ride(to[i].at)); } });
     }
     IEnumerator Skyfall(Enemy near)
     {
@@ -65,7 +66,7 @@ public partial class Game
         P.TakeLamp(); var from = P.transform.position; var back = Quaternion.Euler(0, Yaw, 0) * Vector3.back; var land = World.Free(to); World.I.Height(land.x, land.z); yield return Crossing(from, land, back, back, false); P.Look(-back); look = land + Vector3.up; Cut(); Set(GameState.Playing);
     }
     /// Up out of one place, along the road, and down into another. The two views say which side the camera watches each end from.
-    IEnumerator Crossing(Vector3 from, Vector3 land, Vector3 view, Vector3 view2, bool grand)
+    IEnumerator Crossing(Vector3 from, Vector3 land, Vector3 view, Vector3 view2, bool grand, System.Action half = null)
     {
         var me = P.Figure; var go = land - from; go.y = 0; var dir = go.normalized; var side = Vector3.Cross(Vector3.up, view); Settle(me, from, grand ? view : -view); me.HoldLamp(false);
         // The call: the axe goes up, and the air starts to climb.
@@ -90,7 +91,7 @@ public partial class Game
             }
             if (road) Destroy(road.gameObject);
         }
-        yield return Shaft(from, true, grand ? 1.7f : .7f); if (a) Destroy(a); Hud.I.Fade(); World.I.Height(land.x, land.z);
+        yield return Shaft(from, true, grand ? 1.7f : .7f); half?.Invoke(); if (a) Destroy(a); Hud.I.Fade(); World.I.Height(land.x, land.z);
         // From far off: the light goes out over one place, and strikes down at the other.
         if (grand)
         {

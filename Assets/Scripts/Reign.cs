@@ -171,7 +171,7 @@ public partial class Game
     /// Knocked down during the reign: the valley picks you up, and the same trouble is still waiting.
     void PickUp()
     {
-        Hazard.Clear(); foreach (var o in Orbs.ToArray()) o.Pop(); foreach (var e in Enemies.ToArray()) if (e) Destroy(e.gameObject); Enemies.Clear(); Guard = null; Hud.I.Fade(); wave = 0; bool dial = hour is Hour_.Last or Hour_.Siege; P.Revive(dial ? Of(World.Dial, 0, 0, -6) : In_(0, 0, 1)); Yaw = 0; look = P.transform.position + Vector3.up; Set(GameState.Playing); if (hour == Hour_.Trial) { P.transform.position = Of(World.Dial, 0, 0, -6); calmAt = Time.time + 3; goal = ""; } else if (dial) { if (hour == Hour_.Siege) March(); else Muster(); Sfx.Tune("boss"); } else if (hour == Hour_.Ride) Rideout(); else Sfx.Tune("valley");
+        Hazard.Clear(); foreach (var o in Orbs.ToArray()) o.Pop(); foreach (var e in Enemies.ToArray()) if (e) Destroy(e.gameObject); Enemies.Clear(); Guard = null; Hud.I.Fade(); wave = 0; if (Ended) { Air(false); Companions(false); } bool dial = hour is Hour_.Last or Hour_.Siege; P.Revive(dial ? Of(World.Dial, 0, 0, -6) : In_(0, 0, 1)); Yaw = 0; look = P.transform.position + Vector3.up; Set(GameState.Playing); if (hour == Hour_.Trial) { P.transform.position = Of(World.Dial, 0, 0, -6); calmAt = Time.time + 3; goal = ""; } else if (dial) { if (hour == Hour_.Siege) March(); else Muster(); Sfx.Tune("boss"); } else if (hour == Hour_.Ride) Rideout(); else Sfx.Tune("valley");
     }
     [System.Serializable] class Saved_ { public int hero, today, gold, joy, folk, built, level, xp, arm, found, quests; public float hp; public int[] up, arms, forms; public bool together, discount, ended; }
     public static bool Saved => PlayerPrefs.HasKey("reign");

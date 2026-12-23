@@ -129,7 +129,7 @@ public partial class Game
 
     // ---------- where are we ----------
     int place = -1; readonly HashSet<int> seenPlaces = new();
-    public string Here => place < 0 ? "ON THE ROAD" : World.Places[place].name; public bool Seen(int i) => seenPlaces.Contains(i);
+    public string Here => World.Grand ? "THE GRAND PALACE" : place < 0 ? "ON THE ROAD" : World.Places[place].name; public bool Seen(int i) => seenPlaces.Contains(i);
     void Wander() { var p = new Vector2(P.transform.position.x, P.transform.position.z); int at = System.Array.FindIndex(World.Places, w => (w.c - p).magnitude < w.r); if (at == place) return; place = at; if (at >= 0 && seenPlaces.Add(at) && at != 0 && at != 5) Hud.I.Banner(World.Places[at].name, Palette.GoldLight); }
 }
 

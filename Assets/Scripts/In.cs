@@ -5,10 +5,10 @@ using UnityEngine.InputSystem;
 public static class In
 {
 #if GNOMON_TEST
-    public static Vector2 BotMove; public static bool BotAttack, BotDash, BotLamp, BotUse, BotAny; public static int BotNum = -1;
+    public static Vector2 BotMove; public static bool BotAttack, BotDash, BotLamp, BotUse, BotAny, BotSwap, BotPause, BotMight; public static int BotNum = -1;
     static Keyboard K => null; static Mouse M => null; static Gamepad G => null;   // the test player must not react to whoever is at the desk
 #else
-    const bool BotAttack = false, BotDash = false, BotLamp = false, BotUse = false, BotAny = false; const int BotNum = -1;
+    public const bool BotAny = false; const bool BotAttack = false, BotDash = false, BotLamp = false, BotUse = false, BotSwap = false, BotPause = false, BotMight = false; const int BotNum = -1;
     static Vector2 BotMove => Vector2.zero;
     static Keyboard K => Keyboard.current; static Mouse M => Mouse.current; static Gamepad G => Gamepad.current;
 #endif
@@ -47,7 +47,12 @@ public static class In
     public static bool Lamp => BotLamp || Key(UnityEngine.InputSystem.Key.F, UnityEngine.InputSystem.Key.L) || M != null && M.rightButton.wasPressedThisFrame || G != null && G.buttonNorth.wasPressedThisFrame;
     public static bool Use => BotUse || Key(UnityEngine.InputSystem.Key.E, UnityEngine.InputSystem.Key.Enter) || G != null && G.buttonEast.wasPressedThisFrame;
     public static bool Cycle => Key(UnityEngine.InputSystem.Key.Q, UnityEngine.InputSystem.Key.Tab) || G != null && G.rightShoulder.wasPressedThisFrame;
-    public static bool Pause => Key(UnityEngine.InputSystem.Key.Escape, UnityEngine.InputSystem.Key.P) || G != null && G.startButton.wasPressedThisFrame;
+    /// The weapon's own power.
+    public static bool Might => BotMight || Key(UnityEngine.InputSystem.Key.C, UnityEngine.InputSystem.Key.V) || M != null && M.middleButton.wasPressedThisFrame || G != null && G.leftTrigger.wasPressedThisFrame;
+    public static bool Clicked => M != null && M.leftButton.wasPressedThisFrame; public static bool Moved => M != null && (M.delta.ReadValue().sqrMagnitude > .1f || Clicked);
+    public static bool Over(RectTransform r) => M != null && RectTransformUtility.RectangleContainsScreenPoint(r, M.position.ReadValue(), null);
+    public static bool Swap => BotSwap || Key(UnityEngine.InputSystem.Key.R) || G != null && G.leftShoulder.wasPressedThisFrame;
+    public static bool Pause => BotPause || Key(UnityEngine.InputSystem.Key.Escape, UnityEngine.InputSystem.Key.P) || G != null && G.startButton.wasPressedThisFrame;
     public static bool Num(int i) => BotNum == i || K != null && K[UnityEngine.InputSystem.Key.Digit1 + i].wasPressedThisFrame;
     public static bool Any => BotAny || K != null && K.anyKey.wasPressedThisFrame || M != null && M.leftButton.wasPressedThisFrame || G != null && (G.buttonSouth.wasPressedThisFrame || G.startButton.wasPressedThisFrame);
     public static bool Left => Key(UnityEngine.InputSystem.Key.A, UnityEngine.InputSystem.Key.LeftArrow) || G != null && G.dpad.left.wasPressedThisFrame;

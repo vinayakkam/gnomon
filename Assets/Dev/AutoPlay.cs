@@ -8,7 +8,7 @@ using UnityEngine;
 public class AutoPlay : MonoBehaviour
 {
     /// Which ending the test player picks: 0 sunset, 1 noon.
-    public static int Ending; static bool Everything; float swapAt; int traded = -1; int trick; float axeAt, close = 3, sceneShot, bossAt, mightAt; IEnumerator After(float t, string n) { yield return new WaitForSeconds(t); Shot(n); }
+    public static int Ending; static bool Everything; float swapAt; int traded = -1; int trick; float wrathAt; int wrath; float axeAt, close = 3, sceneShot, bossAt, mightAt; IEnumerator After(float t, string n) { yield return new WaitForSeconds(t); Shot(n); }
     static string dir; static int errors; int shots; float began; string last = "";
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Go()
@@ -19,7 +19,19 @@ public class AutoPlay : MonoBehaviour
     }
     void Log(string s) => File.AppendAllText(Path.Combine(dir, "log.txt"), $"{Time.realtimeSinceStartup:0.0}s {s}\n");
     void Shot(string n) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"{++shots:00}-{n}.png")); }
-    static void Clear() { In.BotMove = Vector2.zero; In.BotAttack = In.BotDash = In.BotLamp = In.BotUse = In.BotAny = In.BotSwap = In.BotMight = In.BotThrow = In.BotPlant = In.BotRoad = false; In.BotNum = -1; }
+    /// Every attack of the axe, one after another, at normal speed.
+    IEnumerator Wrath()
+    {
+        Game.Rate = 1; Time.timeScale = 1; yield return new WaitForSeconds(9.6f); float Life() { float h = 0; foreach (var e in Game.I.Enemies) if (e) h += e.Hp; return h; }
+        for (int i = 0; i < 5; i++)
+        {
+            while (Game.I.State == GameState.Leveling) { In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.6f); } Game.I.P.transform.position = new Vector3(World.Dial.x, 0, World.Dial.y - 5); Game.I.P.Heal(999); for (int q = 0; q < 6; q++) Enemy.Spawn(Kind.Wisp, World.Dial + new Vector2(q * 1.6f - 4, q % 3 * 1.6f - 1), 20).Rouse(); yield return new WaitForSecondsRealtime(.4f); var name = new[] { "blast", "fall", "wave", "last", "storm" }[i]; float before = Life(); int many = Game.I.Enemies.Count;
+            if (i == 0) In.BotBlast = true; if (i == 1) In.BotFall = true; if (i == 3) In.BotLast = true; if (i == 4) In.BotMight = true; yield return null; Clear(); float len = i == 3 ? 6 : 1.8f; for (float t = 0; t < len;) { if (i == 2) In.BotAttack = true; float step = i == 3 ? .5f : .12f; yield return null; Clear(); yield return new WaitForSecondsRealtime(step); t += step; Shot(name); if (Game.I.State == GameState.Leveling) { yield return new WaitForSecondsRealtime(.5f); In.BotUse = true; yield return null; Clear(); } }
+            Log($"WRATH {name} enemies {many} -> {Game.I.Enemies.Count} health {before:0} -> {Life():0} hp {Game.I.P.Hp:0} lift {Game.I.P.Figure.Lift:0.0}"); yield return new WaitForSecondsRealtime(1.5f);
+        }
+        Application.Quit();
+    }
+    static void Clear() { In.BotMove = Vector2.zero; In.BotAttack = In.BotDash = In.BotLamp = In.BotUse = In.BotAny = In.BotSwap = In.BotMight = In.BotThrow = In.BotPlant = In.BotRoad = In.BotBlast = In.BotFall = In.BotLast = false; In.BotNum = -1; }
 
     /// From the title into the game, passing the opening line by line.
     static IEnumerator Begin(bool jump = false)
@@ -32,7 +44,7 @@ public class AutoPlay : MonoBehaviour
         yield return new WaitForSecondsRealtime(2.5f); Shot("title"); yield return new WaitForSecondsRealtime(.3f);
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-look") > 0) { yield return Tour(); Application.Quit(); yield break; }
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-stills") > 0) { yield return Stills(); Application.Quit(); yield break; }
-        Game.Rate = 3; if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-king") > 0) { yield return Begin(); Game.I.Rush(); traded = 0; } if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-reign") > 0) { yield return Begin(true); Game.I.Ascend(); traded = 0; } foreach (var n in new[] { "forge", "mask", "siege", "trial", "throne", "finale" }) if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-" + n) > 0) { yield return Begin(true); if (n == "trial") Game.I.Try(false); else if (n == "throne") Game.I.TryStory(); else if (n == "finale") Game.I.TryFinale(); else Game.I.Stage(n); traded = 0; Map(); close = n == "forge" ? 1 : 2; } yield return Play();
+        Game.Rate = 3; if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-king") > 0) { yield return Begin(); Game.I.Rush(); traded = 0; } if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-reign") > 0) { yield return Begin(true); Game.I.Ascend(); traded = 0; } foreach (var n in new[] { "forge", "mask", "siege", "trial", "throne", "finale" }) if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-" + n) > 0) { yield return Begin(true); if (n == "trial") Game.I.Try(false); else if (n == "throne") Game.I.TryStory(); else if (n == "finale") Game.I.TryFinale(); else Game.I.Stage(n); traded = 0; Map(); close = n == "forge" ? 1 : 2; } if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-wrath") > 0) { yield return Begin(true); Game.I.Try(false); yield return Wrath(); yield break; } yield return Play();
         // Falling to the King is part of the game: stand up at the dial and try again, a few times.
         for (int i = 0; i < 14 && Game.I.CanRetry; i++) { Log($"FELL to {(Game.I.Boss ? "the King at " + Game.I.Boss.Hp.ToString("0") : "the Hollows" + Game.I.Ledger)}"); yield return new WaitForSecondsRealtime(3); if (i < 2) Shot("fell"); In.BotUse = true; yield return null; Clear(); yield return new WaitForSecondsRealtime(.5f); Log($"RETRY {Game.I.State} hp={Game.I.P.Hp:0} boss={(Game.I.Boss ? Game.I.Boss.Hp : 0):0} sun held={Game.I.Sun.Held}"); yield return Play(); }
         Log($"RUN 1 END {Game.I.State} day={Game.I.Sun.Day:0.00} level={Game.I.P.Level} kills={Game.I.Kills} hp={Game.I.P.Hp:0} fps~{Time.frameCount / Time.realtimeSinceStartup:0}");
@@ -119,6 +131,7 @@ public class AutoPlay : MonoBehaviour
                     if (Vector3.Dot(p.Dir, dirTo.normalized) < .2f) In.BotMove = new Vector2(dirTo.x, dirTo.z).normalized;
                     if (p.Touches(fp, foe.Radius)) In.BotAttack = true;
                     if (p.Arms.Contains(4) && Time.time > axeAt) { axeAt = Time.time + 5; int n = trick++ % 6; if (p.Arm == 4 && n == 2) In.BotPlant = true; else if (p.Arm == 4 && n == 4) In.BotRoad = true; else In.BotThrow = true; StartCoroutine(After(.45f, "axe")); } if (best < 1.3f && Random.value < .06f) In.BotDash = true;
+                    if (p.Arm == 4 && best < 9 && Time.time > wrathAt) { wrathAt = Time.time + 2.4f; int w = wrath++ % 5; if (w == 4) In.BotLast = true; else if (w % 2 == 0) In.BotBlast = true; else In.BotFall = true; string what = w == 4 ? "last" : w % 2 == 0 ? "blast" : "fall"; foreach (float d in w == 4 ? new[] { 1.2f, 3, 5.1f } : new[] { .36f, .6f, .82f }) StartCoroutine(After(d, what)); }
                     if (p.Might >= 1 && best < 3.4f) { In.BotMight = true; if (Time.time > mightAt) { mightAt = Time.time + 20; StartCoroutine(After(.25f, "power")); } }
                     if (g.Boss) { Dodge(g, me); if (Time.time > bossAt) { bossAt = Time.time + 3.1f; Shot("king"); } }
                     if (In.BotAttack && ++seenFights is 3 or 40 or 90 or 160) Shot("fight");

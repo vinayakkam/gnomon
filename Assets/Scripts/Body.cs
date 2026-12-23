@@ -8,6 +8,15 @@ public partial class Body : MonoBehaviour
     public float Height { get; private set; } = 1.8f;
     readonly Dictionary<string, Transform> j = new(); readonly List<Material> mats = new(); readonly Dictionary<string, Material> own = new(); readonly List<GameObject> glowing = new();
     Transform root; string kind; bool shade; float phase, yaw = 180, flash; public Body Follow; public System.Action Step; Color flashCol; Color tint = new(1, 1, 1, 1); readonly List<Color> baseTint = new(); readonly List<float> baseGlow = new(); float size = 1;
+    /// 0 the Wanderer, 1 the Huntress, 2 the Sentinel. And which weapon is in the fist.
+    public static int Hero; public int Weapon;
+    /// Rolling runs from 1 to 0 during a dodge; Flinch from 1 to 0 after a blow; Armed keeps the weapon out for so many seconds.
+    public float Rolling, Flinch, Armed; int style; float swing = .42f, idle; Ribbon ribbon;
+    /// Starts a blow. 0 slash, 1 backhand, 2 overhead, 3 full turn, 4 thrust. Heavy weapons and spears swap some of them.
+    public void Swing(int which, float seconds) { style = which > 2 ? which : Weapon switch { 2 => which == 1 ? 3 : 2, 3 => which == 2 ? 3 : 4, 4 => which == 0 ? 2 : which == 1 ? 1 : 3, 5 => which == 2 ? 3 : which, _ => which }; swing = seconds; Strike = 1; swinging = false; drawn = 1.4f; }
+    public void Discard() { foreach (var r in root.GetComponentsInChildren<Renderer>()) r.enabled = false; Destroy(root.gameObject); if (ribbon) Destroy(ribbon.gameObject); Destroy(this); }
+    /// Makes a figure bigger or smaller than its kind usually is.
+    public void Grow(float k) { size *= k; Height *= k; }
 
     public static Body Make(GameObject on, string kind, bool shade = false)
     {
@@ -79,52 +88,76 @@ public partial class Body : MonoBehaviour
         var inv = Quaternion.Euler(0, -yaw, 0); Vector3 lv = inv * vel / size, la = inv * lean; float v = Mathf.Min(6.5f, lv.magnitude), run = Mathf.InverseLerp(1.2f, 4.2f, v); gait = Mathf.MoveTowards(gait, v > .25f ? 1 : 0, dt * 6);
         float hx = Sp("hitX").To(0, 190, 15, dt), hz = Sp("hitZ").To(0, 190, 15, dt), hh = Sp("hitHead").To(0, 150, 11, dt), pitch = Lean + hx * .5f + Mathf.Clamp(la.z * .5f, -9, 11), bank = hz * .5f - Mathf.Clamp(la.x * .55f + turn * .006f * v, -13, 13), sink = 0;
         if (dead >= 0) Fall(dt, ref pitch, ref bank, ref sink);
-        root.localPosition = V(Mathf.Sin(T * 60) * Shake * .012f, Lift - sink, 0); root.localRotation = Quaternion.Euler(pitch * .5f, yaw, bank); root.localScale = V(Squash.x, Squash.y, Squash.x) * size;
+        Rolling = Mathf.MoveTowards(Rolling, 0, dt / .4f); Flinch = Mathf.MoveTowards(Flinch, 0, dt / .45f); float spin = kind == "gnomon" && Strike > 0 && style == 3 ? Key(1 - Strike, (0, -30), (.14f, -62), (.62f, 340), (.8f, 366), (1, 360)) : 0;
+        root.localPosition = V(Mathf.Sin(T * 60) * Shake * .012f, Lift - sink, 0); root.localRotation = Quaternion.Euler(pitch * .5f, yaw + spin, bank);
+        // A roll turns the whole body over a point at belt height, so that the back meets the ground and the feet come round again.
+        if (Rolling > 0) { float k = 1 - Rolling, turnOver = Ease(k * 1.08f) * 360; var q = Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(turnOver, 0, 0); float tuck = Mathf.Sin(k * Mathf.PI); var pivot = V(0, Mathf.Lerp(.95f, .62f, tuck), 0) * size; root.localRotation = q; root.localPosition = V(0, Mathf.Lerp(.95f, .52f, tuck) * size, 0) - q * pivot; } root.localScale = V(Squash.x, Squash.y, Squash.x) * size;
         switch (kind)
         {
-            case "gnomon": case "vesper": case "pip": case "king": case "smith": case "farmer": case "weaver": case "miller": case "father": Walker(T, dt, v, run, lv, pitch, hx, hh, g); break;
-            case "hound": case "stag": Runner(T, dt, v, lv, hx, hh); break;
+            case "gnomon": case "vesper": case "pip": case "king": case "smith": case "farmer": case "weaver": case "miller": case "father": case "knight": Walker(T, dt, v, run, lv, pitch, hx, hh, g); break;
+            case "hound": case "stag": case "bear": Runner(T, dt, v, lv, hx, hh); break;
             case "wisp": Drifter(T, dt, lv, la, hx, hh); break;
-            case "moth": Flyer(T, dt, v, la, hx); break;
+            case "moth": case "raven": Flyer(T, dt, v, la, hx); break;
             case "hour": root.localRotation = Quaternion.Euler(0, T * 90, 0); break; case "heart": root.localRotation = Quaternion.Euler(0, T * 60, 12); break;
         }
     }
-    float SwingTime => kind switch { "king" => .8f, "gnomon" => .42f, "wisp" => .5f, _ => .45f }; readonly float phaseSeed = Random.value * 20;
+    float SwingTime => kind switch { "king" => .8f, "gnomon" => swing, "wisp" => .5f, _ => .45f }; readonly float phaseSeed = Random.value * 20;
 
     void Walker(float T, float dt, float v, float run, Vector3 lv, float pitch, float hx, float hh, GameState g)
     {
         float len = Mathf.Lerp(1.15f, 2.5f, Mathf.InverseLerp(.4f, 5, v)), duty = Mathf.Lerp(.62f, .4f, run), lift = Mathf.Lerp(.11f, .3f, run); phase = Mathf.Repeat(phase + v * dt / len, 1); bool dash = Lean > 14; float breathe = Mathf.Sin(T * 1.8f), sway = Mathf.Sin(T * .7f) * (1 - gait), c = Mathf.Cos(phase * Mathf.PI * 2), s = Mathf.Sin(phase * Mathf.PI * 2);
         float at = 1 - Strike; bool hit = Strike > 0; float side = hitSide ? 1 : -1; bool crook = kind == "vesper";
         // Attack: coil back, whip through, carry past the target, recover.
-        float twist = hit ? Key(at, (0, -20), (.1f, -42), (.32f, 46), (.55f, 38), (1, 0)) * side : 0, bow = hit ? Key(at, (0, -4), (.1f, -9), (.32f, 24), (.55f, 17), (1, 0)) : 0, arm = hit ? Key(at, (0, -60), (.1f, -150), (.3f, -34), (.48f, 18), (1, 0)) : 0, step = hit ? Key(at, (0, 0), (.28f, 1), (.6f, .9f), (1, 0)) : 0;
+        bool me = kind == "gnomon"; if (me) hitSide = style != 1; float ball = Mathf.Sin(Mathf.Clamp01(1 - Rolling) * Mathf.PI) * (Rolling > 0 ? 1 : 0), side2 = style == 1 ? -1 : 1;
+        float twist = hit ? me ? style switch { 2 => Key(at, (0, 6), (.2f, 22), (.42f, -16), (.62f, -12), (1, 0)), 4 => Key(at, (0, 20), (.2f, 52), (.38f, -34), (.62f, -30), (1, 0)), 3 => Key(at, (0, 20), (.14f, 34), (.6f, -26), (1, 0)), _ => Key(at, (0, 18), (.18f, 56), (.42f, -58), (.62f, -52), (1, 0)) * side2 } : Key(at, (0, -20), (.1f, -42), (.32f, 46), (.55f, 38), (1, 0)) * side : 0, bow = hit ? me && style != 2 ? Key(at, (0, 0), (.18f, -5), (.4f, 14), (.62f, 11), (1, 0)) : Key(at, (0, -6), (.2f, -20), (.4f, 34), (.62f, 27), (1, 0)) : 0, arm = hit ? Key(at, (0, -60), (.1f, -150), (.3f, -34), (.48f, 18), (1, 0)) : 0, step = hit ? Key(at, (0, 0), (.28f, 1), (.6f, .9f), (1, 0)) : 0;
         twist -= Windup * 38; bow -= Windup * 13;
-        float over = Posed(dt), drop = pose[11] * over + .035f + gait * Mathf.Lerp(.02f, .075f, run) + step * .07f + Windup * .07f + (dash ? .18f : 0) + Sp("land").To(0, 160, 16, dt), bounce = gait * Mathf.Cos(phase * Mathf.PI * 4 + Mathf.Lerp(2.6f, .5f, run)) * Mathf.Lerp(.018f, -.045f, run); float hipY = .93f - drop + bounce - breathe * .004f, hipX = gait * s * .025f + sway * .022f;
+        float over = Posed(dt), drop = pose[11] * over + .035f + gait * Mathf.Lerp(.02f, .075f, run) + step * .07f + Windup * .07f + (dash ? .18f : 0) + ball * .3f + Flinch * .09f + (hit && me && style == 2 ? Key(at, (0, 0), (.2f, -.03f), (.42f, .15f), (.7f, .12f), (1, 0)) : 0) + Sp("land").To(0, 160, 16, dt), bounce = gait * Mathf.Cos(phase * Mathf.PI * 4 + Mathf.Lerp(2.6f, .5f, run)) * Mathf.Lerp(.018f, -.045f, run); float hipY = .93f - drop + bounce - breathe * .004f, hipX = gait * s * .025f + sway * .022f;
         j["hips"].localPosition = V(hipX, hipY, 0); Rot("hips", 0, gait * -c * Mathf.Lerp(6, 11, run) + twist * .3f, gait * s * 3 + sway * 2);
         var dir = v > .1f ? lv / Mathf.Max(lv.magnitude, .01f) : Vector3.forward; int down = 0;
         foreach (int f in new[] { -1, 1 })
         {
             string e = f < 0 ? "L" : "R"; var (z, y, fp) = Stride(phase + (f > 0 ? .5f : 0), duty, len, lift); if (Mathf.Repeat(phase + (f > 0 ? .5f : 0), 1) < duty) down |= f < 0 ? 1 : 2; bool front = f == (hitSide ? 1 : -1); float rest = (front ? .05f : -.05f) + step * (front ? .34f : -.3f) + Windup * (f < 0 ? .2f : -.2f), pz = Mathf.Lerp(rest, z * dir.z, gait), px = Mathf.Lerp(f * .035f, z * dir.x, gait), py = y * gait; if (dash) { pz = f < 0 ? .42f : -.52f; py = f < 0 ? .16f : .2f; fp = f < 0 ? -10 : 50; }
+            if (ball > .05f) { pz = Mathf.Lerp(pz, .3f, ball); py = Mathf.Lerp(py, .34f, ball); } if (Flinch > 0) pz -= Flinch * (f < 0 ? .3f : -.08f);
             Leg(e, .42f, .42f, V(px - hipX, .055f + py - (hipY - .04f), pz), 1, fp * gait + (step > .2f && !front ? step * 22 : 0));
         }
         if ((down & ~planted) != 0 && gait > .8f && v > 1) { Step?.Invoke(); if (kind == "king") { Fx.Shake = Mathf.Max(Fx.Shake, .07f); Sfx.Play("stomp", .5f); } } planted = down;
-        float up = Sp("spine").To(hx * .6f + bow + gait * Mathf.Lerp(2, 9, run), 260, 24, dt), look = Mathf.Sin(T * .45f) * 13 * (1 - gait); Rot("chest", up + breathe * 1.1f, gait * c * Mathf.Lerp(8, 17, run) + twist * .75f, -gait * s * 2.5f - sway * 2.5f); Rot("head", -up * .7f + hh * .35f + breathe * .5f, look - twist * .8f - gait * c * 7, 0);
+        float up = Sp("spine").To(hx * .6f + bow + gait * Mathf.Lerp(2, 9, run), 260, 24, dt), look = Mathf.Sin(T * .45f) * 13 * (1 - gait); Rot("chest", up + breathe * 1.1f, gait * c * Mathf.Lerp(8, 17, run) + twist * .75f, -gait * s * 2.5f - sway * 2.5f); up += ball * 40 - Flinch * 16; Rot("head", -up * .7f + ball * 46 + hh * .35f + breathe * .5f, look - twist * .8f - gait * c * 7, 0);
         // Arms: opposite to the legs, elbows bend more in a run and lag behind the shoulders.
         talk = Mathf.MoveTowards(talk, g == GameState.Talking && kind is "vesper" or "pip" && Chatty ? 1 : 0, dt * 3); float reach = gait * Mathf.Lerp(20, 44, run), aL = Sp("aL").To(c * reach, 200, 20, dt), aR = Sp("aR").To(-c * reach, 200, 20, dt), bent = -14 - gait * Mathf.Lerp(8, 62, run), open = 7 + breathe * 1.2f;
         if (kind == "gnomon" && HasLamp) { Rot("armL", -16 + aL * .35f - bow * .5f, 0, -open - 4); Rot("foreL", -52 + aL * .2f); } else Rot("armL", aL + (dash ? 62 : 0) - talk * (34 + Mathf.Sin(T * 2.7f) * 14) - Windup * 118, talk * 20, -open - (dash ? 14 : 0) - Windup * 16 - talk * 8);
         if (!(kind == "gnomon" && HasLamp)) Rot("foreL", bent + aL * .35f - talk * (38 + Mathf.Sin(T * 3.4f + 1) * 20));
         if (crook) { Rot("armR", -32 + aR * .3f, 0, open); Rot("foreR", -58); } else { Rot("armR", aR * (hit ? .2f : 1) + arm + (dash ? 62 : 0) - Windup * 142, hit ? -twist * .5f : 0, open + (dash ? 14 : 0) + Windup * 16 + (hit ? Key(at, (0, 20), (.12f, 34), (.32f, -28), (.55f, -20), (1, 0)) : 0)); Rot("foreR", hit ? Key(at, (0, -60), (.12f, -78), (.3f, -8), (.55f, -14), (1, bent)) : bent + aR * .35f - Windup * 26); }
-        Draw(dt, hit, at);
+        if (me && hit)
+        {
+            // The arm leads, the elbow straightens at the moment of contact, and the wrist carries the weapon past it.
+            float ax, ay, az, el; if (style == 2) { ax = Key(at, (0, -110), (.2f, -205), (.42f, -46), (.62f, -30), (1, 0)); ay = 0; az = Key(at, (0, 14), (.2f, 4), (.42f, -10), (1, 7)); el = Key(at, (0, -50), (.2f, -84), (.4f, -6), (.62f, -14), (1, bent)); }
+            else if (style == 4) { ax = Key(at, (0, -20), (.2f, 38), (.38f, -88), (.62f, -84), (1, 0)); ay = Key(at, (0, 0), (.38f, 24), (.62f, 22), (1, 0)); az = 6; el = Key(at, (0, -60), (.2f, -122), (.38f, -4), (.62f, -8), (1, bent)); }
+            else { ax = Key(at, (0, -50), (.18f, -78), (.42f, -80), (.62f, -62), (1, 0)); ay = Key(at, (0, 20), (.18f, 62), (.42f, -44), (.62f, -58), (1, 0)) * side2; az = Key(at, (0, 12), (.18f, 20), (.42f, 4), (1, 7)); el = Key(at, (0, -50), (.18f, -72), (.4f, -10), (.62f, -26), (1, bent)); if (style == 3) { ay = Key(at, (0, 30), (.14f, 52), (.6f, 30), (1, 0)); el = -8; } }
+            Rot("armR", ax, ay, az); Rot("foreR", el); wrist = style == 2 ? Key(at, (0, 10), (.2f, -20), (.42f, 78), (.62f, 70), (1, 34)) : Mathf.Lerp(34, -(ax + el), Key(at, (0, .3f), (.18f, 1), (.7f, 1), (1, 0)));
+            // Two hands on the heavy ones.
+            if (Weapon is 2 or 4 or 5) { Rot("armL", ax * .92f, ay * .6f + 26, -az * .3f); Rot("foreL", el - 22); } else if (!HasLamp) { Rot("armL", Key(at, (0, -20), (.2f, -50), (.42f, 46), (.65f, 40), (1, 0)), 0, -open - 12); Rot("foreL", -40); }
+        }
+        if (ball > .05f) foreach (int f in new[] { -1, 1 }) { string e = f < 0 ? "L" : "R"; Mix("arm" + e, ball, -64, 0, f * 4); Mix("fore" + e, ball, -96); }
+        if (Flinch > 0 && !hit) { float k = Ease(Flinch); Mix("armR", k * .7f, 24, 0, 46); Mix("armL", k * .7f, 18, 0, -52); Mix("foreR", k * .7f, -46); }
+        // Standing still for a while, he looks about, weighs the weapon in his hand and rolls a shoulder.
+        idle = me && v < .1f && !hit && move == null && Windup <= 0 ? idle + dt : 0; if (idle > 4) { float q = Mathf.Repeat(idle - 4, 9), k = Mathf.Clamp01(Mathf.Min(q, 2.6f - q) * 2.4f); if (k > 0) { Mix("armR", k, -34 + Mathf.Sin(q * 5) * 5, -8, 10); Mix("foreR", k, -78 + Mathf.Sin(q * 5 + 1) * 9); Mix("head", k, 17, 16); } float r = Mathf.Repeat(idle - 8.5f, 9), k2 = Mathf.Clamp01(Mathf.Min(r, 2 - r) * 2.4f); if (k2 > 0 && idle > 8.5f) { Mix("chest", k2, -5, Mathf.Sin(r * 3.2f) * 11, Mathf.Sin(r * 3.2f) * 5); Mix("head", k2, -9, -Mathf.Sin(r * 3.2f) * 24, 0); } }
+        Draw(dt, hit, at); if (me && !shade) Trail(hit, at);
         // Everything loose swings after the body.
         Rot("cloak", Sp("ck").To(5 + v * 6.5f + Mathf.Sin(T * 5.5f) * v * .9f + (dash ? 34 : 0) - up * .6f, 70, 8, dt), Sp("cy").To(-twist * .5f - turn * .03f, 60, 7, dt), Sp("cz").To(gait * s * 5, 60, 7, dt)); Rot("skirt", Sp("sk").To(v * 2.2f - up * .3f, 90, 9, dt), Sp("sy").To(gait * -c * 8 - turn * .02f, 80, 8, dt), 0);
         if (j.TryGetValue("lamp", out var lamp)) lamp.rotation = Quaternion.Euler(Sp("lx").To(Mathf.Clamp(-lean.z * .9f, -34, 34) + gait * s * 6, 55, 3.2f, dt), yaw, Sp("lz").To(Mathf.Clamp(lean.x * .9f, -34, 34) + gait * c * 5, 55, 3.2f, dt)); if (j.TryGetValue("beard", out _)) Rot("beard", Sp("bd").To(-up * .5f + breathe * 2, 60, 6, dt), 0, Sp("bz").To(-look * .3f, 50, 6, dt)); if (kind == "king") Rot("halo", 0, 0, T * 14);
         Overlay(over, breathe);
     }
-    float drawn;
+    float drawn, wrist = 34; static readonly float[] tips = { 1.15f, .85f, 1.15f, 1.75f, 1.25f, 1.45f };
+    void Trail(bool hit, float at)
+    {
+        bool on = hit && at > .16f && at < .64f && move == null && j.TryGetValue("blade", out var b) && b.gameObject.activeInHierarchy; if (on && !ribbon) ribbon = Ribbon.Make(); if (!ribbon) return; if (!on) { ribbon.Rest(); return; }
+        var f = j["blade" + Weapon]; float tip = tips[Weapon]; ribbon.Add(f.TransformPoint(0, 0, tip * .45f), f.TransformPoint(0, 0, tip), global::Weapon.All[Weapon].Trail);
+    }
     /// Takes the clock hand off his back to strike, and puts it away again a moment later.
     void Draw(float dt, bool hit, float at)
     {
-        if (!j.TryGetValue("blade", out var b)) return; drawn = hit ? 1.4f : drawn - dt; bool on = drawn > 0 && dead < 0 && move == null; b.gameObject.SetActive(on); j["back"].gameObject.SetActive(!on);
-        Rot("blade", hit ? Key(at, (0, 20), (.1f, -8), (.32f, 66), (.6f, 54), (1, 34)) : 34);
+        if (!j.TryGetValue("blade", out var b)) return; drawn = hit ? 1.4f : drawn - dt; Armed -= dt; bool on = (drawn > 0 && move == null || Armed > 0) && dead < 0 && Rolling <= 0; b.gameObject.SetActive(on); j["back"].gameObject.SetActive(!on || Weapon != 0); for (int i = 0; i < 6; i++) j["blade" + i].gameObject.SetActive(i == Weapon);
+        Rot("blade", hit ? wrist : Armed > 0 && move != null ? 60 : 34);
     }
     bool HasLamp => j.TryGetValue("lamp", out var l) && l.gameObject.activeSelf;
 
@@ -157,8 +190,8 @@ public partial class Body : MonoBehaviour
         dead += dt; float t = dead, len = kind == "king" ? 3 : kind == "gnomon" ? 99 : 1.35f, side = hitSide ? 1 : -1; Shake = 0; Windup = 0; Strike = 0;
         switch (kind)
         {
-            case "hound": bank += side * Key(t, (0, 0), (.12f, -8), (.45f, 92), (.55f, 84), (.68f, 88)); sink = Key(t, (0, 0), (.42f, .3f), (.55f, .24f), (.7f, .27f)); break;
-            case "moth": bank += side * Key(t, (0, 0), (.7f, 110), (1, 96)); sink = Key(t, (0, 0), (.15f, -.12f), (.62f, .92f), (.72f, .84f), (.85f, .9f)); Windup = .9f; break;
+            case "hound": case "bear": bank += side * Key(t, (0, 0), (.12f, -8), (.45f, 92), (.55f, 84), (.68f, 88)); sink = Key(t, (0, 0), (.42f, .3f), (.55f, .24f), (.7f, .27f)); break;
+            case "moth": case "raven": bank += side * Key(t, (0, 0), (.7f, 110), (1, 96)); sink = Key(t, (0, 0), (.15f, -.12f), (.62f, .92f), (.72f, .84f), (.85f, .9f)); Windup = .9f; break;
             case "wisp": pitch += Key(t, (0, -26), (.18f, -40), (.8f, 26)); sink = Key(t, (0, 0), (.15f, -.1f), (1, 1.05f)); Squash = new(1 + Mathf.Clamp01(t) * .3f, Mathf.Max(.25f, 1 - Ease(t) * .7f)); break;
             case "king": pitch += Key(t, (0, -30), (.5f, -14), (1.1f, 30), (1.8f, 34)); sink = Key(t, (0, 0), (.4f, 0), (.95f, .42f), (1.1f, .38f), (1.3f, .4f)) * size; Shake = Mathf.Clamp01(1.4f - t); if (Random.value < dt * 50) Fx.Bit(transform.position + new Vector3(Random.Range(-.7f, .7f), Random.Range(.3f, 3), Random.Range(-.5f, .5f)), Palette.GoldLight, 2.4f); break;
             default: pitch += Key(t, (0, 0), (.25f, -14), (.8f, 0), (1.25f, 164), (1.4f, 154), (1.55f, 160)); sink = Key(t, (0, 0), (.3f, .05f), (.75f, .42f), (1.2f, .1f), (1.4f, -.12f)); break;
@@ -170,7 +203,7 @@ public partial class Body : MonoBehaviour
     /// The player's own shadow takes exactly the pose of the body that casts it.
     void Copy(Body o)
     {
-        root.localPosition = o.root.localPosition; root.localRotation = o.root.localRotation; root.localScale = o.root.localScale; foreach (var (n, t) in j) if (o.j.TryGetValue(n, out var q)) { t.localPosition = q.localPosition; t.localRotation = q.localRotation; if (n is "lamp" or "blade" or "back") t.gameObject.SetActive(q.gameObject.activeSelf); }
+        root.localPosition = o.root.localPosition; root.localRotation = o.root.localRotation; root.localScale = o.root.localScale; foreach (var (n, t) in j) if (o.j.TryGetValue(n, out var q)) { t.localPosition = q.localPosition; t.localRotation = q.localRotation; if (n is "lamp" or "back" || n.StartsWith("blade")) t.gameObject.SetActive(q.gameObject.activeSelf); }
     }
-    void OnDestroy() { foreach (var m in mats) if (m) Destroy(m); }
+    void OnDestroy() { if (ribbon) Destroy(ribbon.gameObject); foreach (var m in mats) if (m) Destroy(m); }
 }
